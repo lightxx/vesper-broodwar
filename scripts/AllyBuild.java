@@ -96,7 +96,7 @@ final class AllyBuild {
         boolean secure = established && !e.defending() && ground >= 6 && !missing(SINGULARITY_CHARGE);
         // The team may need sight to survive the current wave. Keep enough
         // for another Dragoon and let only detection override the tech pause.
-        boolean needEyes = established && e.priority().equals("detection") && ground>=4
+        boolean needEyes = established && e.detection() && ground>=4
                 && e.count[PROTOSS_OBSERVER]==0 && (!e.defending() || minerals>=325 && gas>=250);
         int project = building!=0 ? 0 : needEyes ? detectionProject() : secure ? nextProject(ground) : 0;
         int target = 0;
@@ -143,15 +143,20 @@ final class AllyBuild {
         // A lost detector may need immediate replacement, even in a fight.
         if (defensive && e.ready[PROTOSS_OBSERVATORY]>0 && e.count[PROTOSS_OBSERVER]==0
                 && (secure || ground>=3) && specialist(PROTOSS_ROBOTICS_FACILITY,PROTOSS_OBSERVER,1)) return;
-        if (secure && develop(ground)) return;
-        // Keep a field force for the two flanks and the center. Count unfinished troops, too.
-        if (e.style == AllyStyle.DEFENSE) {
-            var c = sim.getPlayerTable().getUnitAccounting();
-            int army = c.getTypeCount(PROTOSS_ZEALOT,e.owner) + c.getTypeCount(PROTOSS_DRAGOON,e.owner)
-                    + c.getTypeCount(PROTOSS_SCOUT,e.owner);
-            int goal = e.style.defensiveArmy(losses);
-            if (e.preparing()) goal = Math.max(goal,32);
-            if (army >= goal) return;
+        // A threat changes the mix first. At the normal target, allow only a
+        // small top-up if too few of the existing fighters can shoot back.
+        boolean airDefense=defensive && e.antiAir() && e.ready[PROTOSS_CYBERNETICS_CORE]>0;
+        if (defensive) {
+            var c=sim.getPlayerTable().getUnitAccounting();
+            int ranged=c.getTypeCount(PROTOSS_DRAGOON,e.owner)+c.getTypeCount(PROTOSS_SCOUT,e.owner);
+            int army=c.getTypeCount(PROTOSS_ZEALOT,e.owner)+ranged;
+            int goal=e.style.defensiveArmy(losses);
+            if (e.preparing()) goal=Math.max(goal,32);
+            // Probe production, supply, range and the first detector take precedence.
+            if (airDefense && ranged<16 && army<goal+3 && !missing(SINGULARITY_CHARGE)
+                    && specialist(PROTOSS_GATEWAY,PROTOSS_DRAGOON,16)) return;
+            if (secure && develop(ground)) return;
+            if (army>=goal) return;
         }
         // Avoid waiting forever for 125 minerals with only a Zealot's cost
         // left at a mined-out base. Preserve normal Dragoon savings while mining.
@@ -162,8 +167,12 @@ final class AllyBuild {
         boolean needRange = tech && e.count[PROTOSS_DRAGOON] > 0 && missing(SINGULARITY_CHARGE);
         for (Unit gate : e.structures) {
             if (gate.getUnitId() != PROTOSS_GATEWAY) continue;
-            if (tech && !lastZealot && !needRange && gas >= 50 && e.count[PROTOSS_DRAGOON] <= 2 * e.count[PROTOSS_ZEALOT] + 1) {
+            if (tech && !lastZealot && !needRange && gas >= 50 && (airDefense || e.count[PROTOSS_DRAGOON] <= 2 * e.count[PROTOSS_ZEALOT] + 1)) {
                 if (train(gate, PROTOSS_DRAGOON)) return;
+            } else if (airDefense && !e.defending() && !lastZealot && e.count[PROTOSS_ZEALOT]>=8
+                    && !e.gas.isEmpty() && e.count[PROTOSS_DRAGOON]<16 && !needRange) {
+                // Leave room for a Dragoon instead of filling the last slots with melee.
+                break;
             } else if (train(gate, PROTOSS_ZEALOT)) return;
         }
     }
@@ -207,7 +216,7 @@ final class AllyBuild {
 
     private boolean develop(int ground) {
         boolean air = e.priority().equals("air"), science = e.priority().equals("research");
-        boolean detection = e.priority().equals("detection");
+        boolean detection = e.detection();
         if (air && specialist(PROTOSS_STARGATE,PROTOSS_SCOUT,5)) return true;
         if (e.ready[PROTOSS_OBSERVATORY]>0 && specialist(PROTOSS_ROBOTICS_FACILITY,PROTOSS_OBSERVER,detection?3:2)) return true;
         var tech = sim.getPlayerTable().requirePlayerTechnology();

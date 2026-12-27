@@ -9,7 +9,7 @@ out=$(mktemp -d "build/sc4j/arena/$(date +%Y%m%d-%H%M%S).XXXXXX")
 echo "Results and replays in $out"
 mkdir "$out/classes"
 nice -n 10 javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d "$out/classes" \
-    scripts/{LocalLanGuest,AllyHost,AllyRadio,AllyMind,AllyChat,AllyMatches,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyTactics,AllyBenchmark}.java
+    scripts/{LocalLanGuest,AllyHost,AllyRadio,AllyMind,AllyChat,AllyMatches,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyCounter,AllyFlank,AllyTactics,AllyBenchmark}.java
 nice -n 10 "$root/java/bin/java" -Djava.awt.headless=true -XX:ActiveProcessorCount=2 -Xmx768m \
     -cp "$out/classes:$cp_lib" AllyBenchmark "$out" "$@" 2>&1 | tee "$out/log.txt"
 python3 -B scripts/ally-report.py "$out"

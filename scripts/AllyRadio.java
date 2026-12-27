@@ -23,7 +23,7 @@ final class AllyRadio {
     private final ScrGameChat chat;
     private final Consumer<String> operator;
     private Consumer<String> mind;
-    private int serial;
+    private int serial, lastFocus;
     AllyRadio(ScrGameChat chat, Consumer<String> operator) {
         this.chat = chat;
         this.operator = operator;
@@ -36,7 +36,7 @@ final class AllyRadio {
         String[] parts=line.split(" ",6);
         if (parts.length!=6 || !parts[0].equals("decide") || !parts[1].matches("[1-9][0-9]{0,7}")
                 || !Set.of("keep","first","second","home","watch","post","release","screen","unscreen").contains(parts[2])
-                || !Set.of("keep","auto","air","research","detection").contains(parts[3])
+                || !Set.of("keep","auto","air","research","detection","antiair").contains(parts[3])
                 || !Set.of("keep","auto","attack","regroup","prepare","ready","delay").contains(parts[4])
                 || !clean(parts[5]) || parts[5].getBytes(StandardCharsets.UTF_8).length>78) return false;
         // A location request cannot also trigger a global attack or production change.
@@ -164,7 +164,7 @@ final class AllyRadio {
             int id=++serial;
             lobbyRequests.put(id,new LobbyRequest(msg.getPlayer(),name,now));
             int seat=room.getPlayerSlot(msg.getPlayer());
-            if (mind!=null) mind.accept(id+"\tlobby\t"+(seat==1?"first":"second")+"\t"+name+"\tWaiting to start\t"+msg.getText());
+            if (mind!=null) mind.accept(id+"\tlobby\t"+(seat==1?"first":"second")+"\t"+name+"\tWaiting to start\tnone\t"+msg.getText());
             else event("VESPER_IN "+id+" lobby public seat="+(seat+1)+" | from "+name+" | "+msg.getText());
         }
         for (Reply reply; (reply=replies.poll())!=null;) {
@@ -219,7 +219,9 @@ final class AllyRadio {
                 String a=slots.get(first).getName(), b=slots.get(second).getName();
                 if (clean(a)) state+=" first="+a;
                 if (host.guests==2 && clean(b)) state+=" second="+b;
-                mind.accept(id+"\t"+channel+"\t"+flank+"\t"+name+"\t"+state+"\t"+line);
+                // Include validity separately from prose, scoped to this request and sender.
+                String pin=mark==null ? "none" : mark.ambiguous() ? "ambiguous" : "confirmed";
+                mind.accept(id+"\t"+channel+"\t"+flank+"\t"+name+"\t"+state+"\t"+pin+"\t"+line);
             } else event("VESPER_IN "+id+" "+channel+" seat="+(slot+1)+" flank="+flank
                 +" | "+state+" | from "+name+" | "+line);
         }
@@ -238,6 +240,11 @@ final class AllyRadio {
                 if ((!p.maneuver.equals("keep") && q.proposal!=host.proposalId())
                         || checkIn && (q.proposal==0 || reply.id<=lastReadiness[q.sender])) {
                     event("VESPER_EXPIRED "+reply.id+" proposal");
+                    continue;
+                }
+                // A slow reply must not silently replace a newer team production decision.
+                if (!p.focus.equals("keep") && reply.id<=lastFocus) {
+                    event("VESPER_EXPIRED "+reply.id+" focus");
                     continue;
                 }
                 if (coverAction(p.guard)) {
@@ -260,11 +267,11 @@ final class AllyRadio {
                     response=host.operationOrder(live.findSlot(q.sender),p.maneuver,frame,q.ticket);
                     if (response==null) continue;
                     if (checkIn) lastReadiness[q.sender]=reply.id;
-                    host.applyDecision(p.guard,p.focus,"keep");
+                    if (host.applyDecision(p.guard,p.focus,"keep") && !p.focus.equals("keep")) lastFocus=reply.id;
                 } else if (!host.applyDecision(p.guard,p.focus,p.maneuver)) {
                     event("VESPER_DECLINED "+reply.id);
                     continue;
-                }
+                } else if (!p.focus.equals("keep")) lastFocus=reply.id;
                 event("VESPER_PLAN "+reply.id+" "+p.guard+" "+p.focus+" "+p.maneuver);
             }
             boolean whisper = q!=null && q.whisper;

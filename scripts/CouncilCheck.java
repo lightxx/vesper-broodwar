@@ -184,6 +184,9 @@ final class CouncilCheck {
                         check(channel.sent.size()==before+1 && host.situation().contains("counterplan="+dialogue[i][1]),
                                 "unexpected model response "+channel.sent+" "+host.situation());
                         System.out.println("TEST MODEL seat="+speakers[i]+" "+dialogue[i][0]+" -> "+channel.sent.getLast());
+                        if (i==0) check(channel.sent.getLast().matches("(?i).*\\b(17|seventeen)\\b.*")
+                                && channel.sent.getLast().matches("(?i).*(fighters|units|troops|forces|combatants|soldiers).*"),
+                                "missing evidence for this opponent "+channel.sent.getLast());
                         if (i==3) check(host.situation().contains("first=NW lead ready") && host.launchTicket()==0,
                                 "wrong flank marked ready");
                         if (i==5) check(host.launchTicket()!=0,"second readiness ignored "+host.situation());

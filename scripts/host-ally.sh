@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../build/sc4j"
 root=SC4J-0.3.0
 cp_lib="$root/runtime/lib/*:$root/mods/scr.jar"
 mkdir -p host-classes
-javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d host-classes ../../scripts/{LocalLanGuest,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyTactics,AllyHost,AllyRadio,AllyMind,AllyChat}.java
+javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d host-classes ../../scripts/{LocalLanGuest,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyCounter,AllyFlank,AllyTactics,AllyHost,AllyRadio,AllyMind,AllyChat}.java
 log="host-$(date +%Y%m%d-%H%M%S).log"
 status=0
 /usr/bin/caffeinate -i "$root/java/bin/java" -Djava.awt.headless=true "-Dvesper.maps=$PWD/../../maps" -XX:ActiveProcessorCount=3 -Xms384m -Xmx768m -XX:CICompilerCount=2 \

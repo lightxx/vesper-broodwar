@@ -12,6 +12,7 @@ With optional live chat, you can ping a crossing and ask **“Vesper, can you ke
 
 - **Builds and expands.** She trains Probes, takes gas, establishes a second mineral line and fields Zealots and Dragoons. Her defensive build develops Observers, High Templars with Psionic Storm and Scouts. A raid can interrupt research spending.
 - **Looks out for the team.** When a visible group closes on a friendly base, she can alert allies and ping the threatened location. She calls for help when units from multiple opponents converge on her economy.
+- **[Adapts to opponents](#counter-enemy-strategies).** She reacts to repeated Mutalisk sightings and detected cloaked attackers, tries to flank siege tanks and guards likely drop routes.
 - **[Covers a retreat](#cover-a-retreat).** She can spot a withdrawal or respond to a request. She positions a small ranged force beside the escape lane and recalls the survivors.
 - **Discusses a counterattack.** In defensive play with live chat, she can propose hitting a growing opponent based on scouted bases and forces. She pings the rally and checks each flank’s readiness. After a separate go-ahead she marks the target and calls timed departures.
 - **Reviews the game.** The host saves a replay when possible and runs an offline review with combat statistics, economic milestones and moments worth revisiting.
@@ -76,6 +77,31 @@ In a match on Mac, press **Control+Return** and check for **To Allies**. Mention
 
 In the lobby, mention her before choosing a race to allow time for a reply. Lobby conversations are public and cannot issue match orders. In a match, Vesper sends replies to allied humans or privately to the whispering player. Your own message still goes to the channel you selected.
 
+### Counter enemy strategies
+
+In **Defense** mode, Vesper tracks sightings from her own units and shared vision. She can change production and explain why even with live chat off. She evaluates each opponent separately. Two Mutalisks from one player and two from another won’t count as a single flock.
+
+| What Vesper sees | What she tries |
+| --- | --- |
+| Four or more Mutalisks grouped together for three scans, or a smaller pack returning to raid | Favor Dragoons over Zealots. If the army is already at its target and short of anti-air, allow up to three more fighters for this response. |
+| A detected cloaked attacker or burrowed Lurker in two successive scans | Build the Robotics Facility and Observatory sooner when affordable, aim for a third Observer and send a free detector to cover a threatened base. |
+| A pair of siege tanks holding a position near a fight | Approach from the side with two available Scouts if the route avoids visible anti-air. |
+| A Dropship or Shuttle closing on a depot over three sightings | Move two nearby Dragoons or Scouts to guard the approach. A transport might be empty. |
+
+After the last confirmed sighting, Vesper favors anti-air for about 90 seconds and detection for about two minutes. Both can run together. An undetected enemy is invisible to her, too. Tell her if something is hitting you and she has no way to see it.
+
+With **live chat** on, a production request takes precedence until you change it. If a threat conflicts with that choice, Vesper flags it in allied chat without naming the speaker or repeating a whisper. You can ask why and tell her when to resume adapting. Use your own phrasing.
+
+> “Vesper, can you focus on research for a while?”
+>
+> “Mutalisk pack. Orders stand. Suggest Dragoons.”
+>
+> “Vesper, go ahead and adjust production to what you see.”
+
+Asking for aircraft favors Scouts. Asking for anti-air favors Dragoons. The existing base defense, retreat cover and coordinated attack orders take precedence over a new detour. A tactical alert describes an attempt. A route can close or a target can disappear.
+
+[Compare the production trials](docs/testing.md#adapting-to-opponents)
+
 ### Cover a retreat
 
 In **Defense** mode, Vesper can spot a human teammate pulling back even with live chat off. She looks for recent losses near a fight, at least two ground fighters moving toward a friendly depot and at least two visible enemies following them. A quiet rally or a single scout heading home should leave the reserve in place.
@@ -138,6 +164,7 @@ The latency-sensitive work runs locally in Java. A separate Python worker interp
 | LAN and starts | [AllyHost](scripts/AllyHost.java), [AllyStarts](scripts/AllyStarts.java), [LocalLanGuest](scripts/LocalLanGuest.java) | Host and synchronize the game. Search normal lobby seeds for neighboring starts. |
 | Production | [AllyEconomy](scripts/AllyEconomy.java), [AllyBuild](scripts/AllyBuild.java) | Spend resources, place buildings, train units and schedule research. |
 | Defense and scouting | [AllyTactics](scripts/AllyTactics.java), [AllyWatch](scripts/AllyWatch.java), [AllyRecon](scripts/AllyRecon.java), [AllyIntel](scripts/AllyIntel.java) | Track visible threats, remember sightings and decide how to split forces. |
+| Enemy strategies | [AllyCounter](scripts/AllyCounter.java), [AllyFlank](scripts/AllyFlank.java) | Weigh visible evidence for each opponent, adjust production and divert spare fighters. |
 | Retreat cover | [AllyWithdrawal](scripts/AllyWithdrawal.java), [AllyEscape](scripts/AllyEscape.java), [AllyRetreat](scripts/AllyRetreat.java) | Recognize pursuit, find a clear route and track the guards and the withdrawing column. |
 | Joint operations | [AllyOperation](scripts/AllyOperation.java), [AllyRoutes](scripts/AllyRoutes.java), [AllyMarch](scripts/AllyMarch.java) | Track readiness, estimate travel, stage the force and measure arrivals. |
 | Minimap | [AllyPings](scripts/AllyPings.java), [AllyLocations](scripts/AllyLocations.java), [AllyPosts](scripts/AllyPosts.java) | Match confirmed pings to senders, choose reachable posts and track detachments. |
@@ -148,7 +175,7 @@ Vesper knows the terrain of these two maps. Her threat estimates use sightings a
 
 ## What has been tested
 
-The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, attack proposals and cancellation. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The new two-player ping interaction still needs an end-to-end check on two native clients.
+The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover and adaptive production. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The new two-player ping interaction still needs an end-to-end check on two native clients.
 
 This is an experimental LAN project for two specific maps and a Protoss teammate. It has no Battle.net matchmaking support. StarCraft and Brood War are Blizzard titles. This independent project includes its own code and custom scenarios. You supply the game installation. SC4J and the map tools are separate upstream projects.
 

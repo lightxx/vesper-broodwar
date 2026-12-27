@@ -92,6 +92,15 @@ public final class AllyTactics {
     private String pushCall;
     private boolean majorPush;
     private boolean detectionRequested;
+    final AllyCounter counters=new AllyCounter();
+    private final AllyFlank flankPlan=new AllyFlank();
+    private String detourReport;
+
+    String counterReport(int frame,String focus) {
+        if (style!=AllyStyle.DEFENSE || frame!=nextScan-24) return null;
+        if (detourReport!=null) return detourReport;
+        return counters.report(frame,focus);
+    }
     private final AllyIntel intel=new AllyIntel();
     private final AllyRecon recon;
     final AllyPosts posts;
@@ -235,7 +244,8 @@ public final class AllyTactics {
         if (joint==null) return "counterplan=none";
         var t=joint.target;
         return joint.status()+", target "+t.race()+" base at "+location(t)
-                +", saw "+t.evidence()+", "+nearbyEnemies(t)+" visible enemy fighters within 22 tiles"
+                +", reason for proposing this opponent=we saw "+t.evidence()+" across the map"
+                +", "+nearbyEnemies(t)+" visible enemy fighters within 22 tiles"
                 +", "+army.size()+" total fighters, "+joint.squad().size()+" assigned";
     }
 
@@ -376,7 +386,7 @@ public final class AllyTactics {
         Point target = alarm != null ? alarm.pos : attacking ? front : null;
         return mode + (target==null ? "" : " at " + target.x/32 + "," + target.y/32)
                 + ", pressure=" + pressure + ", known structures=" + buildings.size()
-                + ", guard=" + flank + ", order=" + directive + ", " + discussion()+warningContext();
+                + ", guard=" + flank + ", order=" + directive + ", " + discussion()+warningContext()+counters.context();
     }
     private Point search, front;
     private int searchSince;
@@ -661,6 +671,26 @@ public final class AllyTactics {
             forward=true;
             rally=rallies[1];
         }
+        if (style==AllyStyle.DEFENSE && !holding && !forward && breakAt==0 && distress==null) {
+            for (var f:free) {
+                int order=f.unit.getPrimaryOrder();
+                if (order!=ScrOrderIds.ATTACK_UNIT && order!=ScrOrderIds.MOVE_TO_ATTACK)
+                    flankPlan.available(f.handle,f.unit.getUnitId(),f.pos.x,f.pos.y);
+            }
+            Point fight=alarm!=null ? alarm.pos : front;
+            var detour=flankPlan.plan(fight!=null,fight==null ? 0 : fight.x,fight==null ? 0 : fight.y);
+            if (detour!=null) {
+                var goal=new Mission(new Point(detour.x(),detour.y()),0,false);
+                for (var it=free.iterator();it.hasNext();) {
+                    var f=it.next();
+                    if (!detour.guards().contains(f.handle)) continue;
+                    it.remove();
+                    if (needsOrder(f,goal,frame)) orders.computeIfAbsent(goal,k->new ArrayList<>()).add(f);
+                }
+                if (attacking) leave=Math.max(0,leave-detour.guards().size());
+                detourReport=detour.message();
+            }
+        }
         if (joint!=null && !joint.squad().isEmpty()) {
             attacking=joint.moving(frame);
             front=attacking ? new Point(joint.target.x(),joint.target.y()) : null;
@@ -752,6 +782,8 @@ public final class AllyTactics {
     }
 
     private void observe(Game sim, int frame) {
+        detourReport=null;
+        if (style==AllyStyle.DEFENSE) flankPlan.begin(frame);
         if (listenForPosts) posts.beginScan();
         army.clear();
         observers.clear();
@@ -773,7 +805,7 @@ public final class AllyTactics {
                 var s = u.getSpriteOrNull();
                 if (s == null || (s.getFlags() & Sprite.FLAG_HIDDEN) != 0) continue;
                 if (p != center && ((s.getVisibilityFlags() & bit) == 0
-                        || ((u.getStatus() & UnitStatusFlags.REQUIRES_DETECTOR) != 0 && (u.getDetectionFlags() & bit) == 0))) continue;
+                        || ((u.getStatus() & AllyCounter.HIDDEN) != 0 && (u.getDetectionFlags() & bit) == 0))) continue;
                 if ((u.getStatus() & UnitStatusFlags.LOADED) != 0 || u.getPrimaryOrder() == ScrOrderIds.DIE) {
                     if (retreat!=null && retreat.guest(p))
                         retreat.sight.unavailable(pool.getHandle(i),u.getPrimaryOrder()==ScrOrderIds.DIE);
@@ -819,11 +851,15 @@ public final class AllyTactics {
                 }
                 if ((u.getStatus() & UnitStatusFlags.INVINCIBLE) != 0 || type == ZERG_LARVA || type == ZERG_EGG
                         || type == ZERG_COCOON || type == ZERG_OVERLORD || type == PROTOSS_OBSERVER) continue;
+                if (style==AllyStyle.DEFENSE && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0
+                        && (types.getFlags(type) & UnitTypeFlags.SUBUNIT)==0)
+                    flankPlan.see(p,type,pool.getHandle(i),pos.x,pos.y);
                 boolean building = (types.getFlags(type) & UnitTypeFlags.BUILDING) != 0;
                 boolean air = (u.getStatus() & UnitStatusFlags.FLYING) != 0;
                 boolean worker = type == PROTOSS_PROBE || type == TERRAN_SCV || type == ZERG_DRONE;
                 if (!building && !worker && (types.getFlags(type) & UnitTypeFlags.SUBUNIT)==0
                         && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0 && sim.getUnitQueries().canAttack(u)) {
+                    if (style==AllyStyle.DEFENSE) counters.fighter(p,type,u.getStatus(),pos.x,pos.y);
                     raiders.add(new Raider(pos,p));
                     if (retreat!=null && retreat.sampling(frame)) retreat.sight.pursuer(pool.getHandle(i),pos.x,pos.y);
                     watch.fighter(pool.getHandle(i),p,type,pos.x,pos.y,air);
@@ -844,6 +880,14 @@ public final class AllyTactics {
             }
         }
         // Rechecking a site uses the local fog bit. Never dereference a remembered unit through the pool.
+        if (style==AllyStyle.DEFENSE) {
+            for (var home:homes) {
+                counters.base(home.x,home.y);
+                flankPlan.base(home.x,home.y);
+            }
+            flankPlan.finish(sim,center);
+            counters.finish(frame);
+        }
         if (discuss) intel.finish(frame,(x,y) -> (sim.getMap().getTileFlagsAtPosition(x,y)&bit)==0);
         buildings.values().removeIf(c -> c.frame < frame &&
                 ((sim.getMap().getTileFlagsAtPosition(c.pos.x,c.pos.y) & bit) == 0 || frame-c.frame > 6000));
@@ -937,7 +981,10 @@ public final class AllyTactics {
                 // Go to the player's base even when the approach looks clear.
                 Point base=starts[Math.floorMod(center+flank,6)];
                 post=homes.contains(base) ? base : screen;
-            } else if (discuss && i>0 && i==observers.size()-1 && !detectionRequested
+            } else if (i==0 && !detectionRequested && counters.threatenedBase()!=null) {
+                var base=counters.threatenedBase();
+                post=new Point(base.x(),base.y());
+            } else if (discuss && i>0 && i==observers.size()-1 && !detectionRequested && !counters.detection()
                     && !attacking && alarm==null && !underAttack()) {
                 var eye=observers.get(i);
                 int[] next=recon.waypoint(frame,eye.handle,eye.pos.x,eye.pos.y);

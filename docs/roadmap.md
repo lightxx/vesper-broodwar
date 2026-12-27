@@ -33,9 +33,12 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 
 ## 4. Adapt to enemy strategies
 
-Weigh recent sightings per opponent. Try more anti-air against repeated air raids and more detection against cloaked attackers. Respect explicit teammate priorities and explain changes.
+**Implemented and tested headlessly. Native-client playtest pending.**
 
-**Measure** response time, economic cost and unnecessary switches when evidence is weak or old.
+- [x] Track recent sightings separately for each opponent. Discard old evidence and ignore lone scouts.
+- [x] Favor Dragoons against Mutalisks and Observers against detected cloaked attackers. Try a Scout flank or guard a transport approach when there are spare units.
+- [x] [Explain production changes](../README.md#counter-enemy-strategies) and respect human priorities. [Measure timing, income and defenses](testing.md#adapting-to-opponents) alongside control runs.
+- [ ] Check the timing of the notices on two clients and test a change of priority during a raid.
 
 ## 5. Protect an expansion
 

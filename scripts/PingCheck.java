@@ -159,7 +159,7 @@ final class PingCheck implements ScrGameChat {
         ping(1,post);
         check(!answer(stale,"watch").equals("Acknowledged."),"delayed decision was accepted");
         int unclear=ask(1,see);
-        check(prompts.getLast().contains("your ping=ambiguous"),"missing ambiguity context");
+        check(prompts.getLast().contains("your ping=ambiguous") && prompts.getLast().contains("\tambiguous\t"),"missing ambiguity context");
         check(!answer(unclear,"watch").equals("Acknowledged."),"ambiguous destination accepted");
         idle();
         ping(1,post);
@@ -184,7 +184,8 @@ final class PingCheck implements ScrGameChat {
             } finally { radio.connect(prompts::add); }
         } else {
             int first=ask(1,see), second=ask(2,hold);
-            check(prompts.get(first-1).contains("bridge ("+watch.tile()+")")
+            check(prompts.get(first-1).contains("\tconfirmed\t") && prompts.get(second-1).contains("\tconfirmed\t")
+                    && prompts.get(first-1).contains("bridge ("+watch.tile()+")")
                     && prompts.get(second-1).contains("bridge ("+post.tile()+")")
                     && !prompts.get(first-1).contains(post.tile()) && !prompts.get(second-1).contains(watch.tile()),
                     "wrong player context "+prompts);

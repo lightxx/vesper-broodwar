@@ -17,7 +17,7 @@ import org.fogofwarlabs.sc4j.scr.net.room.ScrGameChat;
 /** Synthetic sightings through the host's real observation and chat paths, with no network or model. */
 final class WarningCheck {
     private static final class Channel implements ScrGameChat {
-        final List<String> sent=new ArrayList<>();
+        final List<String> sent=new ArrayList<>(), buildNotes=new ArrayList<>();
         final List<Message> incoming=new ArrayList<>();
         public int getPlayerCount() { return 3; }
         public List<Message> receive() {
@@ -31,7 +31,8 @@ final class WarningCheck {
             CheckAlly.check(Arrays.equals(recipients,new int[]{1,2}) && data[0]==0,"warning audience");
             String text=AllyRadio.decode(data);
             CheckAlly.check(text!=null && data.length<=81,"invalid warning");
-            sent.add(text);
+            if (text.equals("Mutalisk pack. Prioritizing Dragoons.")) buildNotes.add(text);
+            else sent.add(text);
             return true;
         }
     }
@@ -169,6 +170,7 @@ final class WarningCheck {
                     if (scan==5) CheckAlly.check(channel.sent.size()==1,"missing pre-contact warning "+channel.sent);
                 }
                 CheckAlly.check(channel.sent.size()==1,"repeated warning "+channel.sent);
+                CheckAlly.check(channel.buildNotes.size()==1,"missing or repeated production change "+channel.buildNotes);
                 String line=channel.sent.getFirst();
                 CheckAlly.check(line.contains("Seat1") && line.contains("6 ") && line.contains("NW") &&
                         line.contains("main") && line.matches("(?i).*\\b(south|s)\\b.*"),"wrong warning "+line);

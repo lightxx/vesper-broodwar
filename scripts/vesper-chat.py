@@ -32,7 +32,7 @@ RETREAT_TASKS = ("screen", "unscreen")
 DETACHMENT_ACTIONS = (*PING_TASKS.values(), *RETREAT_TASKS)
 ACTIONS = {
     "guard": ["keep", "first", "second", "home", *PING_TASKS, *RETREAT_TASKS],
-    "focus": ["keep", "auto", "air", "research", "detection"],
+    "focus": ["keep", "auto", "air", "research", "detection", "antiair"],
     "maneuver": ["keep", "auto", "prepare", "ready", "delay", "attack", "regroup"],
 }
 PRINTABLE = r"^[ -~]{1,77}[.!?]$"
@@ -76,6 +76,11 @@ In team or private chat:
   home restores my own rally. Status guard -1 is first, 1 second, 0 home. Don't guess names.
 - focus detection prioritizes mobile Observers, air prioritizes Scouts, research prioritizes
   Templars, Storm and upgrades. Priorities wait for safety. Default DEFENSE explores all.
+  For more anti-air or Dragoons use focus antiair. A request to build aircraft
+  is air. A request to resume adapting production to sightings uses focus auto.
+  Recent evidence describes sightings. Recommended production is automatic only
+  while priority=auto. Explain conflicting needs while honoring explicit priorities.
+  Never assume a recommendation has been built or reveal who set a priority.
   If style=FULL, it's the legacy rush. Keep focus and explain if asked to change tech.
 - maneuver prepare builds up for a major offensive and waits for a separate order.
   regroup holds or pulls back. Prepare alone leaves focus at keep.
@@ -127,9 +132,10 @@ Negotiating a counterattack:
   Once committed the launch order was already received. Don't restart the operation.
 - Outside offered/staging, never use ready or delay. Ordinary positive responses
   are conversation. Explicit requests to prepare, attack or regroup still work.
-- Explain the reasoning when asked. Include the observed count or threat that prompted
-  the plan rather than repeating the objective.
-  Evidence is partial. Distinguish what we saw from inference about growth or danger.
+- When asked why we chose an opponent (including a short "why them?" during an
+  offer), answer with the observation in "reason for proposing this opponent".
+  Include the observed number and what we counted. Keep all orders unchanged.
+  Explain roles only when the question asks about roles. Evidence is partial.
   Example: "We spotted three Protoss bases." Counts of bases and fighters apply across
   the map, not necessarily near the target. Status ready describes me. Use launchable
   for team readiness and per-flank status for who's waiting. Respect the home reserve.
@@ -148,8 +154,11 @@ Requests about a specific map location:
 - For these local requests leave focus and maneuver at keep. Acknowledge intent briefly.
 - 'Which bridge did I ping?' is an information question. Keep all orders unchanged.
   'Help me at my base' still uses first/second, even with a recent ping.
-- 'your ping' in status belongs ONLY to latest.sender. If absent, ambiguous, or at
-  odds with the requested landmark, keep and ask for a fresh ping and request.
+- sender_ping=confirmed means latest.sender already supplied a fresh, unique ping.
+  Use their 'your ping' location from status. For a request to guard the spot they
+  pinged, dispatch ground troops even if someone else just requested scouting.
+  If sender_ping is none or ambiguous or the requested landmark conflicts with
+  their mark, keep and ask for a fresh ping. This check is for new assignments only.
   Never infer a target from earlier chat, typed coordinates, another player or our
   own warnings. A pinged attack is unsupported. Never substitute a general push.
 
@@ -226,7 +235,9 @@ def main():
                 if not sep or not re.fullmatch(rb"[0-9]{1,10}", token):
                     raise ValueError("Invalid id")
                 request_id = token.decode("ascii")
-                channel, flank, name, status, text = body.decode("utf-8").split("\t")
+                channel, flank, name, status, pin, text = body.decode("utf-8").split("\t")
+                if pin not in ("none", "ambiguous", "confirmed"):
+                    raise ValueError("Invalid ping state")
                 if channel not in ("lobby", "team", "private") or flank not in ("first", "second"):
                     raise ValueError("Invalid sender")
                 key = (channel, flank, name) if channel == "private" else (channel,)
@@ -234,7 +245,8 @@ def main():
                 now = time.monotonic()
                 turns = [(t, entry) for t, entry in history.get(key, []) if now - t < 120]
                 actions, reply = infer({
-                    "channel": channel, "status": status, "recent": [e for _, e in turns], "latest": latest,
+                    "channel": channel, "status": status, "recent": [e for _, e in turns],
+                    "sender_ping": pin, "latest": latest,
                 }, directory)
                 # The game checks assignments, readiness and launches after inference.
                 # Don't remember speculative acknowledgements as facts.

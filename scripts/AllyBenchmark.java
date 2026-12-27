@@ -222,6 +222,7 @@ final class AllyBenchmark {
                 bot.pressure(tactics.underAttack());
                 bot.tick(live,sim);
                 tactics.tick(live,sim);
+                bot.adapt(tactics);
                 // Offline teammates exercise the same staging and release path as chat.
                 if (discussion) {
                     if (tactics.propose(sim,frames,line -> {
@@ -243,6 +244,8 @@ final class AllyBenchmark {
                     }
                     bot.prepare(tactics.preparing());
                 }
+                String counter=tactics.counterReport(frames,bot.priority());
+                if (counter!=null) System.out.println("VESPER_COUNTER frame="+frames+" "+counter);
                 String push=tactics.takePushCall();
                 if (push!=null) {
                     tactics.timingSent(frames,true);
@@ -359,8 +362,8 @@ final class AllyBenchmark {
             discussion=true;
         }
         for (String option : args) if (option.startsWith("--plan=")) {
-            if (!plan.equals("auto") || !Set.of("air","research","detection","prepare").contains(option.substring(7)))
-                throw new IllegalArgumentException("Expected one --plan=air|research|detection|prepare");
+            if (!plan.equals("auto") || !Set.of("air","antiair","research","detection","prepare").contains(option.substring(7)))
+                throw new IllegalArgumentException("Expected one --plan=air|antiair|research|detection|prepare");
             plan=option.substring(7);
             style=AllyStyle.DEFENSE;
             options.remove(option);
@@ -376,7 +379,7 @@ final class AllyBenchmark {
         int cap = args.length>4 ? Integer.parseInt(args[4]) : 64000;
         if (args.length>5 || !(map.equals("all") || MAPS.contains(map)) || !(race.equals("all") || race.equals("team") || race.equals("pair") || RACES.contains(race))
                 || (sweep && (race.equals("team") || race.equals("pair"))) || from<1 || from>Integer.MAX_VALUE-4096 || cap<4800 || cap>1000000)
-            throw new IllegalArgumentException("[all|crown|road] [all|terran|protoss|zerg|team|pair] [first-seed|sweep] [frame-limit] [--defense|--discuss] [--plan=air|research|detection|prepare]");
+            throw new IllegalArgumentException("[all|crown|road] [all|terran|protoss|zerg|team|pair] [first-seed|sweep] [frame-limit] [--defense|--discuss] [--plan=air|antiair|research|detection|prepare]");
         Files.createDirectories(out);
         Files.writeString(out.resolve("style.txt"),style+"\n");
         Files.writeString(out.resolve("results.csv"), HEADER+"\n", StandardOpenOption.CREATE_NEW);

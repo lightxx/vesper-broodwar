@@ -36,6 +36,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
         new java.util.concurrent.atomic.AtomicReference<>();
     private AllyRadio radio;
     private boolean conversation, modelChat;
+    private int nextCounterNote;
     String situation() { return teamState()+posts.publicStatus(); }
     String teamState() {
         return tactics.situation()+", style="+style+", priority="+economy.priority()
@@ -350,6 +351,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
         economy.pressure(tactics.underAttack());
         economy.tick(live, sim);
         tactics.tick(live, sim);
+        economy.adapt(tactics);
         economy.prepare(tactics.preparing());
         if (radio!=null && conversation) tactics.propose(sim,f,line -> {
             if (!radio.tellTeam(live,sim,line)) return false;
@@ -380,6 +382,15 @@ public final class AllyHost implements LocalLanGuest.Controller {
             boolean ping=live.submit(ReplayCommandIds.MINIMAP_PING,
                     ReplayCommandCodecs.encode(ReplayCommandCodecs.MINIMAP_PING,mark));
             log("VESPER_OPERATION_PING frame="+f+" sent="+ping);
+        }
+        // Give imminent threats and launch signals the channel first.
+        if (warning!=null || distress!=null || push!=null) nextCounterNote=f+96;
+        if (radio!=null && f>=nextCounterNote) {
+            String note=tactics.counterReport(f,economy.priority());
+            if (note!=null && radio.tellTeam(live,sim,note)) {
+                log("VESPER_COUNTER frame="+f+" "+note);
+                nextCounterNote=f+96;
+            }
         }
         if (radio!=null) for (var notice=tactics.coverNotice();notice!=null;notice=tactics.coverNotice())
             radio.report(live,sim,notice);

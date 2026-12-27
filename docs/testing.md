@@ -30,6 +30,45 @@ The capped matches both reached 18,000 frames with verified replays. The solver 
 
 The opening test uses a fixed initial seed of 2001 so its timing assertions are repeatable. This is a specific scenario. In alternate Crown openings, a raid diverted the first defender before the waypoint check (initial seed 314159), and both idle allies were eliminated before Dragoon range completed (1001). To investigate an alternate opening, set `JAVA_TOOL_OPTIONS=-Dvesper.fixtureSeed=314159` for the check command. A timing assertion can fail under that pressure.
 
+## Adapting to opponents
+
+Run the focused checks or include synthetic English and German conversations through the configured model. The latter uses the host’s Codex account.
+
+```sh
+./scripts/check-ally.sh --counter-only
+./scripts/check-ally.sh --counter-only --model-chat
+```
+
+[Ten controlled openings](../scripts/CounterTrial.java) start from the normal economy on each map. Other players are idle. At frame 6,880 the fixture places a friendly Observer and either six Mutalisks, one Dark Templar, or a lone Mutalisk with an enemy Observer. The game supplies shared vision and detection. Vesper must mine, build and train everything herself. Only the handoff from sightings to production changes within each threat pair. Both runs recognize the threat. Counts are completed units at frame 15,600.
+
+| Map and sighting | Milestone after placement, control → adaptive | Completed units, control → adaptive | Minerals gathered, control → adaptive | Gas gathered, control → adaptive |
+| --- | --- | --- | ---: | ---: |
+| The Glass Road, Mutalisks | 10th Dragoon in 166.7 → 166.7 s | 11 → 16 Dragoons | 11,626 → 11,610 | 3,272 → 3,280 |
+| The Sunken Crown, Mutalisks | 10th Dragoon in 158.6 → 133.8 s | 13 → 20 Dragoons | 11,122 → 11,162 | 3,464 → 3,472 |
+| The Glass Road, Dark Templar | First Observer in 140.2 → 117.1 s | 2 → 3 Observers | 11,682 → 11,658 | 3,304 → 3,296 |
+| The Sunken Crown, Dark Templar | First Observer in 152.7 → 150.0 s | 2 → 3 Observers | 11,122 → 11,226 | 3,496 → 3,496 |
+
+The controller recognized each threat 56 frames after placement, about 2.4 seconds at Fastest. The lone Mutalisk and unarmed Observer triggered neither response. All ten openings finished with 30 Probes, at least two Nexuses and a powered Photon Cannon near each occupied mineral line. There are tradeoffs. On The Sunken Crown the anti-air response delayed the first Observer by 15.8 seconds. On The Glass Road the detection response delayed the tenth Dragoon by 22.8 seconds. One seed per map cannot establish a typical outcome.
+
+[Evidence and radio tests](../scripts/CounterCheck.java) cover separate opponents, sight gaps, repeated raids, expiration, mixed threats, human overrides, delayed replies and private requests. [Route tests](../scripts/FlankCheck.java) use controlled sightings of siege lines and approaching transports, including isolated tanks, a passing transport and visible anti-air. On both maps two Scouts turned and engaged the tanks through actual SC4J orders. The tests do not establish that the approach wins a fight. A real game with two native clients remains the next check.
+
+For a separate 3v3 comparison against computer players, run the following command.
+
+```sh
+./scripts/benchmark-ally.sh all team 2001 88000 --defense
+```
+
+We ran that setup on the preceding revision (`3f30853`) and again with adaptive play. Both versions used the same starting positions, races and computer players. Vesper had two computer allies and received no chat instructions.
+
+| Map | Resolved seed | Step 3 | Step 4 |
+| --- | ---: | --- | --- |
+| The Glass Road | 2114 | Lost at 51:23 | Won at 46:13 |
+| The Sunken Crown | 2021 | Unresolved at 61:36 | Unresolved at 61:36 |
+
+Both new runs responded to detected cloaked attackers and fielded a third Observer. The team results were mixed. On The Sunken Crown the previous version still had three Zealots, five Dragoons, two Scouts and two High Templars at the cap. The new version had none left. Neither had gathered additional minerals in the last 39 minutes. The time limit ended both games without a winner.
+
+All four replays matched their recorded unit and resource checksums. These two scenarios show how play can change. They cannot establish a win rate or isolate the effect of one Observer. The controlled openings above isolate the production decision.
+
 ## Retreat cover
 
 Eight headless pursuit trials used the same forces on each map. Eight allied Marines ran across a narrow bridge while ten enemy Zerglings pursued them. Vesper had six Dragoons nearby and ten Zealots at home. The control kept the defensive controller running with just the rearguard disabled. The fixture placed units and issued the initial Marine and Zergling orders. Vesper selected and commanded her own units through the ordinary SC4J turn buffer.
@@ -96,7 +135,7 @@ The arguments are map, opponent lineup, initial seed or `sweep`, and frame limit
 - `terran`, `protoss`, `zerg` or `all` selects 1v1 opponents. A sweep covers the five opposing starts for each selected race and map.
 - `team` puts a Terran and a Zerg computer on Vesper’s flanks against one opponent of each race. `pair` tests Vesper alone against each two-race combination.
 - The seed argument starts a search for a valid layout. The selected seed can be higher. The frame limit can be 4,800 through 1,000,000. At Fastest, 240 frames take about 10.08 seconds of game time.
-- `--discuss` simulates agreement and a launch order. `--plan=air`, `--plan=research`, `--plan=detection` and `--plan=prepare` exercise specific priorities. These options enable defensive play.
+- `--discuss` simulates agreement and a launch order. `--plan=air`, `--plan=antiair`, `--plan=research`, `--plan=detection` and `--plan=prepare` exercise specific priorities. These options enable defensive play.
 - Each run creates a directory under `build/sc4j/arena/`. The report links to its CSV files and replays. A failed replay check warrants investigation before relying on a result.
 
 ## Earlier computer-only trials
