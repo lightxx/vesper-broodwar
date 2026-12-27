@@ -4,6 +4,33 @@
 
 Run these commands from the repository root after installing the runtime. Headless checks use local game data. They do not advertise a lobby, open a game window or require model access unless you explicitly add `--model-chat`.
 
+## Leading a squad
+
+Run the first command for local checks. The second also exercises the signed-in conversation worker with a synthetic English and German exchange.
+
+```sh
+./scripts/check-ally.sh --coordination-only
+./scripts/check-ally.sh --coordination-only --model-chat
+```
+
+| Check | What it verifies |
+| --- | --- |
+| [ConversationCheck](../scripts/ConversationCheck.py) | Separate audiences, confirmed replies, bounded history, valid site references and a launch tied to the latest message. |
+| [TargetCheck](../scripts/TargetCheck.java) | Visibility, detection, network colors, stale reports, owner conflicts and repeated marks on both maps. |
+| [CoordinationCheck](../scripts/CoordinationCheck.java) | A delayed worker, a second player's ping, private hold, cancellation, stale orders and the exact message returned to the worker. |
+| [LeadCheck](../scripts/LeadCheck.java) | Scout dispatch, attack authorization, countdown delivery, defense, interrupted movement, late orders, target loss, arrival and regroup. |
+
+In four offline runs, an Observer scouted a real depot and a synthetic force of 18 Scouts or Dragoons rallied against idle opponents. All four columns reached the target with at least eight fighters held back. Observed times below run from the move-out call to the majority arrival report. They can vary with traffic and the units selected.
+
+| Map | Squad | Estimated | Observed |
+| --- | --- | ---: | ---: |
+| The Glass Road | Scouts | 43 s | 42 s |
+| The Glass Road | Dragoons | 67 s | 96 s |
+| The Sunken Crown | Scouts | 55 s | 54 s |
+| The Sunken Crown | Dragoons | 60 s | 62 s |
+
+The Dragoons on The Glass Road reported a delay before arrival. The tests exercise SC4J movement and order handling. They do not measure win rate, human reaction time or how the native client displays a ping. The optional model check may vary across runs. All published dialogue fixtures are synthetic.
+
 ## Economic containment
 
 The paired test uses two starts per map at Fastest. Vesper plays center Protoss with Terran and Zerg computer allies against one computer opponent of each race. Each control uses the previous defensive policy. Each treatment uses the same resolved seed, map, races and seat assignments with containment enabled. No human requests or simulated agreements were injected. Each game stops on Vesper’s result or at 100,000 frames (70 minutes). A game that reaches the limit without a result stays unresolved.

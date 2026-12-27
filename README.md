@@ -18,6 +18,7 @@ With optional live chat, you can ping a crossing and ask **“Vesper, can you ke
 - **[Takes strategic advice](#codex-strategy-advice).** An optional Codex worker can adjust production and how many fighters join your push.
 - **[Adapts to opponents](#counter-enemy-strategies).** She reacts to repeated Mutalisk sightings and detected cloaked attackers, tries to flank siege tanks and guards likely drop routes.
 - **[Covers a retreat](#cover-a-retreat).** She can spot a withdrawal or respond to a request. She positions a small ranged force beside the escape lane and recalls the survivors.
+- **[Leads a squad](#ask-vesper-to-lead).** Ask her to pick an enemy, point out a base or change the plan in conversation. She calls a rally, keeps defenders home and reports when her column arrives.
 - **Discusses a counterattack.** In defensive play with live chat, she can propose hitting a growing opponent based on scouted bases and forces. She pings the rally and checks each flank’s readiness. After a separate go-ahead she marks the target and calls timed departures.
 - **[Reviews the game](docs/testing.md#review-a-match).** The host saves a replay when possible. Jump to a turning point on the battle map, compare what Vesper saw with the full replay and check whether help arrived before the first worker fell.
 
@@ -250,6 +251,25 @@ Vesper estimates which group you mean from shared sight and recent movement. Spl
 
 [Compare the eight pursuit trials](docs/testing.md#retreat-cover)
 
+### Ask Vesper to lead
+
+In Defense mode with live chat, address Vesper in allied chat or whisper directly. You can shorten her name to `v:` at the start of an allied message. Use your own words. For example, this is one way to organize a push.
+
+> **Ally** “Vesper, find a good base to hit. I'll follow your Dragoons.”
+>
+> **Vesper** “I'll lead on Terran at 88,126. Rally 41,127. Waiting for your go.”
+>
+> **Ally** “Vesper, my tanks are here. Take us in.”
+
+If she can assemble the squad, Vesper announces the countdown and pings the target. You move your own units. To change the plan, describe the opponent by color, race and location, or mark a base and ask her to take the lead there. You can ask her to wait, report progress or call everyone home. An information question leaves orders unchanged.
+
+- **Choosing a target.** The model sees up to eight sites from recent team sight, including race, color when known, direction and whether the site is a depot. The host checks the selection against the same list the model saw. Reports expire after roughly seven minutes or when the site is seen empty. If she has no target she can send an Observer, then ask for a fresh go when she finds a base.
+- **Using a mark.** A ping alone issues no order. A teammate can mark a spot and refer to it in the next message. Repeating the mark over the same base while a reply is pending can confirm that choice. Moving it to a different target requires clarification. A mark outside known enemy sites calls for reconnaissance first.
+- **Leaving the rally.** Vesper keeps eight fighters in reserve and selects up to 24 more. At least five and two thirds of the selected group must reach the rally. A go-ahead lasts about 45 seconds. Once ready, she announces a four-second countdown and travel estimate. She reports delays and checks where the actual fighters are before calling arrival.
+- **Making room for defense.** If the team needs cover, Vesper can keep the target while withdrawing permission to launch. When the danger passes she calls for a fresh go. A stalled column, losses, a lost target or an expired plan can end the operation. Scouting gets about two minutes and a new attack plan gets four. A fresh go before commitment leaves at least three minutes for the mission.
+
+The lead squad lets either ally follow voluntarily. Vesper's formal team proposal below still requires each human to check in. A model interprets messages in the background. The game controller owns targeting, timing and unit orders. Wording can be misunderstood, so check the target and wait for the movement call.
+
 ### Coordinate a counterattack
 
 In **To Allies**, mention Vesper in each message. A whisper works without her name. Use your own phrasing in English or German. The model interprets what you mean. Combat, timing and checks on who actually spoke run locally.
@@ -269,18 +289,18 @@ Vesper sets aside eight home defenders and stages up to 24 fighters. She needs a
 ### Point to a location
 
 1. Hold **Option** on Mac or **Alt** on PC and left-click the minimap.
-2. Within about 20 seconds, ask Vesper to identify the location, watch it or guard it. A ping alone issues no orders.
+2. Within about 20 seconds, ask Vesper to identify the location, watch it, guard it or [lead a push there](#ask-vesper-to-lead). A ping alone issues no orders.
 3. She can detach a spare Observer or three to four ground troops, keeping a detector and at least eight fighters in reserve for the respective tasks. Expect an arrival report or an explanation if she cannot help.
 4. Ask her to bring the detachment back when you are done. Assignments allow roughly 90 seconds to arrive and two minutes on station. A home emergency can end them earlier.
 
-Each player has a separate marker and assignment. If you ping two different locations within four seconds, mark the intended one again and repeat the request. A changed or expired marker invalidates a delayed order. A whispered request keeps replies private. Teammates can still see the ping and units.
+Each player has a separate marker and assignment. If you ping two different locations within four seconds, mark the intended one again and repeat the request. A nearby repeat can confirm the same objective. A conflicting or expired marker invalidates a delayed order. A whispered request keeps replies private. Teammates can still see the ping and units.
 
 **Without a model**, warnings, distress calls and gameplay still run. A small offline fallback accepts direct allied messages such as `Vesper, cover me`, `Vesper, regroup` and `Vesper, auto`. Natural conversation, interpreting requests about pings and discussing a proposed attack require live chat.
 
 ### What leaves the machine
 
 - LAN hosting advertises the lobby to the local network. Other players see the lobby name, map and player aliases.
-- Enabling live chat uses the host’s Codex account and may consume its usage allowance. Tell participants first. Requests can include addressed messages, whispers, aliases, flank, game status, recent ping context and up to three prior exchanges from the same channel within two minutes. Lobby, allied and individual whisper histories are kept separate in memory.
+- Enabling live chat uses the host’s Codex account and may consume its usage allowance. Tell participants first. Requests can include addressed messages, whispers, aliases, flank, game status, recent ping context, scouted sites, up to six exchanges within three minutes and up to four older tactical exchanges with confirmed replies. The worker remembers what the controller actually sent. Lobby, allied and individual whisper histories are kept separate in memory.
 - With banter enabled, each extra request sends an event category, language and tone. The host can add an ally’s public game alias locally to a team joke.
 - Strategy reviews send only a match summary to Codex. It includes game time, Vesper’s resources, unit counts, technology, changes in income and combat losses, the visible allied fighter count, recent air and ground peaks per opponent and the previous recommendation. The strategy worker receives no chat, player names or replay files.
 - The local ledger under `build/sc4j/history/` stores match fingerprints, player keys derived from lowercased aliases, map and seat, race, result, timing, sightings, losses and patrol duration. It contains no raw names or conversation. Anyone who knows an alias may be able to match its key. Keep it private. The chat worker receives the offer state for a relevant whisper. The host supplies the evidence locally. The strategy worker receives no history.
@@ -301,6 +321,7 @@ The latency-sensitive work runs locally in Java. Independent Python workers hand
 | Economic containment | [AllyContainment](scripts/AllyContainment.java), [AllyRaid](scripts/AllyRaid.java), [AllyProgress](scripts/AllyProgress.java), [Comparison report](scripts/containment-report.py) | Estimate mining activity, allocate a fixed squad and track its return. |
 | Enemy strategies | [AllyCounter](scripts/AllyCounter.java), [AllyFlank](scripts/AllyFlank.java) | Weigh visible evidence for each opponent, adjust production and divert spare fighters. |
 | Retreat cover | [AllyWithdrawal](scripts/AllyWithdrawal.java), [AllyEscape](scripts/AllyEscape.java), [AllyRetreat](scripts/AllyRetreat.java) | Recognize pursuit, find a clear route and track the guards and the withdrawing column. |
+| Leading a squad | [AllyTargets](scripts/AllyTargets.java), [AllyCoordination](scripts/AllyCoordination.java), [AllyLead](scripts/AllyLead.java) | Resolve references, validate the original objective and track the squad from rally to arrival. |
 | Joint operations | [AllyOperation](scripts/AllyOperation.java), [AllyRoutes](scripts/AllyRoutes.java), [AllyMarch](scripts/AllyMarch.java) | Track readiness, estimate travel, stage the force and measure arrivals. |
 | Minimap | [AllyPings](scripts/AllyPings.java), [AllyLocations](scripts/AllyLocations.java), [AllyPosts](scripts/AllyPosts.java) | Match confirmed pings to senders, choose reachable posts and track detachments. |
 | Banter | [AllyBanter](scripts/AllyBanter.java), [BanterCheck](scripts/BanterCheck.java), [VoiceCheck](scripts/VoiceCheck.java) | React to verified events, respect quiet requests and discard stale jokes. |
@@ -316,4 +337,4 @@ The local suite checks both maps, 800 lobby placements, two opening replays, inc
 
 This is an experimental LAN project for two specific maps and a Protoss teammate. It has no Battle.net matchmaking support. StarCraft and Brood War are Blizzard titles. This independent project includes its own code and custom scenarios. You supply the game installation. SC4J and the map tools are separate upstream projects.
 
-[Map design and rebuild instructions](docs/maps.md) · [Replay review and troubleshooting](docs/testing.md#review-a-match) · [Nine-step development plan](docs/roadmap.md)
+[Map design and rebuild instructions](docs/maps.md) · [Replay review and troubleshooting](docs/testing.md#review-a-match) · [Ten-step development plan](docs/roadmap.md)

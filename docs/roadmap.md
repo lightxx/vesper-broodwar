@@ -2,7 +2,7 @@
 
 [Back to Vesper](../README.md) · [Headless tests](testing.md)
 
-The current build hosts LAN games, plays Protoss, supports natural-language requests, warns the team about raids, proposes counterattacks and generates an interactive replay review. All nine steps have headless checks. The remaining items cover end-to-end play with human teammates.
+The current build hosts LAN games, plays Protoss, supports natural-language requests, warns the team about raids, proposes counterattacks and generates an interactive replay review. All ten steps have headless checks. The remaining items cover end-to-end play with human teammates.
 
 ## 1. Understand minimap pings
 
@@ -88,3 +88,13 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 - [x] Give critical threats priority for a joint proposal. Wait for the team to accept and coordinate the operation.
 - [x] [Compare both maps](testing.md#economic-containment) against the earlier defensive build on identical starts.
 - [ ] Verify the heads-up, recall request and return to normal play with two native clients. Check whether the time gained leaves both humans room to expand.
+
+## 10. Let Vesper lead
+
+**Implemented and tested headlessly. Native-client playtest pending.**
+
+- [x] Interpret free-form requests, short follow-ups and changes of target in team chat and whispers. Keep channels separate and feed actual replies back to the conversation worker.
+- [x] Resolve a target against scouted depots and buildings, race, color, direction and a recent mark from the same ally.
+- [x] [Lead a squad](../README.md#ask-vesper-to-lead) through scouting, rally, countdown and travel. Keep a reserve, pause for threats and require renewed permission after an interruption.
+- [x] [Test both maps](testing.md#leading-a-squad) with synthetic chat, delayed replies, repeated pings and actual unit movement.
+- [ ] With two native clients, check the timing of team messages and pings. Confirm that a human can find the rally and join the same fight.

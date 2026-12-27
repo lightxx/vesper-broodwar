@@ -72,6 +72,23 @@ public final class AllyHost implements LocalLanGuest.Controller {
         if (answer!=null) economy.prepare(tactics.preparing());
         return answer;
     }
+    int leadIdentity() { return tactics.leadIdentity(); }
+    int leadEpoch() { return tactics.leadEpoch(); }
+    int leadVersion() { return tactics.leadVersion(); }
+    AllyIntel.Threat leadTarget() { return tactics.leadTarget(); }
+    AllyIntel.Threat proposedTarget() { return tactics.proposedTarget(); }
+
+    String leadOrder(Game sim,int slot,String action,AllyIntel.Threat target,int frame) {
+        int seat=slot==(center+5)%6 ? 1 : slot==(center+1)%6 ? 2 : 0;
+        if (seat==0 || style!=AllyStyle.DEFENSE) return "No separate squad available.";
+        String line=tactics.leadOrder(sim,seat,action,target,frame);
+        if (tactics.leadVersion()!=0) {
+            if (tactics.advisor!=null) tactics.advisor.clear(economy);
+            if (learning!=null) learning.stop(tactics);
+        }
+        economy.prepare(tactics.preparing());
+        return line;
+    }
     int proposalId() { return tactics.proposalId(); }
     final int center, guests;
     final Path map;
@@ -432,7 +449,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
         tactics.tick(live, sim);
         economy.adapt(tactics);
         economy.prepare(tactics.preparing());
-        if (radio!=null && conversation) tactics.propose(sim,f,line -> {
+        if (radio!=null && conversation && !radio.awaitingReply(f)) tactics.propose(sim,f,line -> {
             if (!radio.tellTeam(live,sim,line)) return false;
             log("VESPER_PROPOSAL frame="+f+" "+line);
             return true;

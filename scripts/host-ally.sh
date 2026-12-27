@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../build/sc4j"
 root=SC4J-0.3.0
 cp_lib="$root/runtime/lib/*:$root/mods/scr.jar"
 mkdir -p host-classes
-javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d host-classes ../../scripts/{LocalLanGuest,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyContainment,AllyRaid,AllyProgress,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyCounter,AllyFlank,AllyMines,AllyExpansion,AllyAdvisor,AllyHistory,AllyLearning,AllyTactics,AllyHost,AllyRadio,AllyMind,AllyBanter,AllyChat}.java
+javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d host-classes ../../scripts/{LocalLanGuest,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyContainment,AllyRaid,AllyProgress,AllyRecon,AllyWatch,AllyPings,AllyTargets,AllyCoordination,AllyLead,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyCounter,AllyFlank,AllyMines,AllyExpansion,AllyAdvisor,AllyHistory,AllyLearning,AllyTactics,AllyHost,AllyRadio,AllyMind,AllyBanter,AllyChat}.java
 log="host-$(date +%Y%m%d-%H%M%S).log"
 history="$PWD/history"
 learn=no

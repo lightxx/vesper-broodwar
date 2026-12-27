@@ -14,6 +14,7 @@ final class AllyMind implements AutoCloseable, Consumer<String> {
     AllyMind(AllyRadio radio) throws IOException {
         this(radio.banter()==null ? "conversation" : "personality",radio::decision);
         radio.connect(this);
+        radio.feedback(this);
     }
 
     AllyMind(AllyBanter banter) throws IOException {
@@ -48,6 +49,8 @@ final class AllyMind implements AutoCloseable, Consumer<String> {
                 out.write(turn.line);
                 out.newLine();
                 out.flush();
+                // Corrections are one-way. Waiting for a response here would block the next chat.
+                if (turn.line.startsWith("0\tfeedback\t")) continue;
                 String answer=in.readLine();
                 if (answer==null) throw new EOFException();
                 if (System.nanoTime()-turn.queued>25_000_000_000L) continue;

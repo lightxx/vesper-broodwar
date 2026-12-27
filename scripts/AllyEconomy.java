@@ -29,10 +29,10 @@ public final class AllyEconomy {
     // Human requests outrank automatic counters. Both outrank optional strategic advice.
     String focus() {
         if (!priority.equals("auto")) return priority;
-        if (defending() || preparing || counters!=null && (counters.antiAir() || counters.detection())) return "auto";
+        if (defending() || preparing || scouting || counters!=null && (counters.antiAir() || counters.detection())) return "auto";
         return guidance;
     }
-    private boolean preparing;
+    private boolean preparing, scouting;
     private AllyCounter counters;
 
     private int airWindow, reserveWindow;
@@ -41,6 +41,7 @@ public final class AllyEconomy {
     void adapt(AllyTactics tactics) {
         if (style!=AllyStyle.DEFENSE) return;
         counters=tactics.counters;
+        scouting=tactics.needsScout();
         // The extra Scouts take time to train. Prepare while the economy is growing.
         var rival=tactics.containment()==null ? null : tactics.containment().threat();
         if (rival!=null && rival.level()!=AllyContainment.Level.BALANCED) airWindow=frame+AllyIntel.MINUTE;
@@ -57,7 +58,7 @@ public final class AllyEconomy {
         return focus().equals("antiair") || priority.equals("auto") && counters!=null && counters.antiAir();
     }
     boolean detection() {
-        return focus().equals("detection") || priority.equals("auto") && counters!=null && counters.detection();
+        return focus().equals("detection") || priority.equals("auto") && (scouting || counters!=null && counters.detection());
     }
     private int defendUntil;
 

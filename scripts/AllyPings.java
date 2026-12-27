@@ -9,7 +9,7 @@ final class AllyPings {
     // Ping coordinates are map pixels. Network IDs are the chat senders, not the map slots.
     record Mark(int net,int slot,int frame,int x,int y,boolean ambiguous,long id) {}
 
-    private static final int SECOND=24, TILE=32;
+    private static final int SECOND=24, TILE=32, LIFETIME=20*SECOND, AIM=6*TILE;
     private final Mark[] latest=new Mark[8];
     private final Mark[] alternative=new Mark[8];
     private int cursor;
@@ -19,7 +19,14 @@ final class AllyPings {
     Mark recent(int net,int frame) {
         if (net<0 || net>=latest.length) return null;
         var m=latest[net];
-        return m!=null && frame>=m.frame && frame-m.frame<=20*SECOND ? m : null;
+        return m!=null && frame>=m.frame && frame-m.frame<=LIFETIME ? m : null;
+    }
+
+    // Compare the mark at request time with this sender's current recent mark.
+    // Always use the original coordinates, so a series of small moves cannot drag a queued order.
+    static boolean same(Mark a,Mark b) {
+        return a!=null && b!=null && !a.ambiguous && !b.ambiguous && a.net==b.net && a.slot==b.slot
+                && Math.abs((long)b.frame-a.frame)<=LIFETIME && Math.hypot(a.x-b.x,a.y-b.y)<=AIM;
     }
 
     private static boolean eligible(LiveGame live,Game sim,int net,int slot) {
@@ -44,7 +51,7 @@ final class AllyPings {
             int slot=live.findSlot(net);
             if (!eligible(live,sim,net,slot)) continue;
             long stamp=command.getFrame();
-            if (stamp<0 || stamp>now || now-stamp>20*SECOND) continue;
+            if (stamp<0 || stamp>now || now-stamp>LIFETIME) continue;
             byte[] data=command.getPayload();
             if (data.length!=4) continue;
             int x=LittleEndianUtils.readInt(data,0,2), y=LittleEndianUtils.readInt(data,2,2);
@@ -54,8 +61,8 @@ final class AllyPings {
             // Repeat either candidate to resolve ambiguity. Allow small aiming errors.
             var other=alternative[net];
             boolean ambiguous=prev!=null && stamp-prev.frame<=4*SECOND
-                    && Math.hypot(x-prev.x,y-prev.y)>4*TILE
-                    && (other==null || Math.hypot(x-other.x,y-other.y)>4*TILE);
+                    && Math.hypot(x-prev.x,y-prev.y)>AIM
+                    && (other==null || Math.hypot(x-other.x,y-other.y)>AIM);
             alternative[net]=ambiguous ? prev : null;
             latest[net]=new Mark(net,slot,(int)stamp,x,y,ambiguous,++serial);
         }

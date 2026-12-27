@@ -11,7 +11,7 @@ import static org.fogofwarlabs.sc4j.scr.content.ScrUnitIds.*;
 
 /** One match, one operator. Game messages travel through SC4J's chat channel, separate from turns. */
 final class AllyRadio {
-    private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, int coverVersion, int expansionVersion, int patrol, AllyPings.Mark mark) {}
+    private record Request(int sender, int slot, boolean whisper, int frame, int proposal, int ticket, int coverVersion, int expansionVersion, int patrol, AllyPings.Mark mark, AllyCoordination.Snapshot snapshot) {}
     private record Decision(String guard, String focus, String maneuver) {
         // Once the host accepts an order, report the actual change. A player can joke
         // while asking for urgent help, so keep the model's social wording out of it.
@@ -45,6 +45,7 @@ final class AllyRadio {
     private Dispatch dispatch;
     private final Map<Integer,Request> requests = new LinkedHashMap<>();
     private final ArrayBlockingQueue<Reply> replies = new ArrayBlockingQueue<>(16);
+    private final AllyCoordination coordination=new AllyCoordination();
     final AllyPings pings=new AllyPings();
     private final int[] lastCoverDecision=new int[8], lastExpansion=new int[8];
     private static final Set<String> PATROL=Set.of("patrol_accept","patrol_skip","patrol_pause","patrol_why","patrol_reserve");
@@ -76,7 +77,14 @@ final class AllyRadio {
         this.operator = operator;
     }
 
+    private Consumer<String> feedback;
+    // Avoid talking over a teammate with a competing automatic proposal.
+    boolean awaitingReply(int frame) {
+        for (var q:requests.values()) if (frame-q.frame<12*24) return true;
+        return false;
+    }
     void connect(Consumer<String> worker) { mind=worker; }
+    void feedback(Consumer<String> sink) { feedback=sink; }
 
     // Machine output is data. Never pass it through the terminal command interpreter.
     boolean decision(String line) {
@@ -93,7 +101,8 @@ final class AllyRadio {
                 || !(PATROL.contains(parts[2]) || EXPANSIONS.contains(parts[2]) || Set.of("keep","first","second","home","watch","post",
                         "release","screen","unscreen").contains(parts[2]))
                 || !Set.of("keep","auto","air","research","detection","antiair").contains(parts[3])
-                || !Set.of("keep","auto","attack","regroup","prepare","ready","delay").contains(parts[4])
+                || !(AllyCoordination.action(parts[4]) || Set.of("keep","auto","attack","regroup","prepare","ready","delay").contains(parts[4]))
+                || AllyCoordination.action(parts[4]) && (!parts[2].equals("keep") || !parts[3].equals("keep"))
                 || !clean(parts[5]) || parts[5].getBytes(StandardCharsets.UTF_8).length>78) return false;
         // A location request cannot also trigger a global attack or production change.
         if ((PATROL.contains(parts[2]) || AllyPosts.action(parts[2]) || coverAction(parts[2]) || EXPANSIONS.contains(parts[2])) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
@@ -181,7 +190,7 @@ final class AllyRadio {
         if (action.equals("release")) return host.posts.release(q.sender,q.whisper);
         var m=q.mark;
         if (m==null) return "Could you ping the spot and ask me again?";
-        if (m!=pings.recent(q.sender,sim.getCurrentFrame()))
+        if (!m.ambiguous() && !AllyPings.same(m,pings.recent(q.sender,sim.getCurrentFrame())))
             return "Your ping changed or expired. Please mark it and ask again.";
         if (m.ambiguous()) return "I saw two spots. Ping the one you mean and ask again?";
         if (action.equals("post") && host.reserved()) return "My ground troops are committed. Ask me again after we regroup.";
@@ -265,6 +274,7 @@ final class AllyRadio {
                 continue;
             }
             boolean sent=room.sendChat(reply.line);
+            if (sent && feedback!=null) feedback.accept("0\tfeedback\t"+reply.id+"\t"+reply.line);
             event((sent?"VESPER_SENT ":"VESPER_FAILED ")+reply.id+" lobby public");
         }
     }
@@ -279,6 +289,7 @@ final class AllyRadio {
         int frame=sim.getCurrentFrame(), me=live.getLocalPlayer();
         long markId=pings.sequence();
         pings.tick(live,sim);
+        if (mind!=null || operator!=null) coordination.observe(host,live,sim,frame);
         if (markId!=pings.sequence()) priority();
         var slots=live.getReplay().getHeader().getPlayers();
         int first=(me+5)%6, second=(me+1)%6;
@@ -305,7 +316,8 @@ final class AllyRadio {
             int id=++serial;
             if (banter!=null) banter.incoming(id,frame);
             var mark=pings.recent(net,frame);
-            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),host.coverVersion(),host.expansionVersion(),host.patrolTicket(net,privateLine),mark));
+            var snapshot=coordination.capture(host,frame,mark);
+            requests.put(id,new Request(net,slot,privateLine,frame,host.proposalId(),host.launchTicket(),host.coverVersion(),host.expansionVersion(),host.patrolTicket(net,privateLine),mark,snapshot));
             String name=slots.get(slot).getName();
             if (!clean(name)) name="ally";
             String channel=privateLine?"private":"team", flank=slot==first?"first":"second";
@@ -313,7 +325,7 @@ final class AllyRadio {
             String state="frame="+frame+" "+status(sim,me)+" "+host.teamState()
                     +", "+host.coverStatus(privateLine,net)+", "+host.expansionStatus(privateLine,net)
                     +(host.learning==null ? "" : host.learning.context(net,privateLine))
-                    +host.posts.context(mark,net,privateLine,frame);
+                    +host.posts.context(mark,net,privateLine,frame)+snapshot.context();
             if (mind!=null) {
                 if (banter!=null) state+=banter.quiet() ? ", banter=quiet" : ", banter=on";
                 String a=slots.get(first).getName(), b=slots.get(second).getName();
@@ -327,7 +339,7 @@ final class AllyRadio {
         }
         for (Reply reply; (reply=replies.poll())!=null;) {
             Request q=requests.remove(reply.id);
-            if (reply.id!=0 && (q==null || !ally(live,sim,live.findSlot(q.sender)))) {
+            if (reply.id!=0 && (q==null || q.slot!=live.findSlot(q.sender) || !ally(live,sim,q.slot))) {
                 event("VESPER_EXPIRED "+reply.id);
                 continue;
             }
@@ -349,8 +361,10 @@ final class AllyRadio {
                 var p=reply.plan;
                 // A delayed approval for an expired or vetoed objective must
                 // never become a generic attack or commit to a different site.
+                boolean leadAction=AllyCoordination.action(p.maneuver);
                 boolean checkIn=p.maneuver.equals("ready") || p.maneuver.equals("delay");
                 if ((!p.maneuver.equals("keep") && q.proposal!=host.proposalId())
+                        || leadAction && q.proposal!=0
                         || checkIn && (q.proposal==0 || reply.id<=lastReadiness[q.sender])) {
                     event("VESPER_EXPIRED "+reply.id+" proposal");
                     continue;
@@ -360,7 +374,18 @@ final class AllyRadio {
                     event("VESPER_EXPIRED "+reply.id+" focus");
                     continue;
                 }
-                if (PATROL.contains(p.guard)) {
+                boolean legacyPush=p.maneuver.equals("attack") || p.maneuver.equals("prepare");
+                if (!leadAction && q.proposal==0 && !p.maneuver.equals("keep") &&
+                        (coordination.outdated(host,reply.id,q.snapshot) || legacyPush && q.snapshot.version()!=0
+                        && (!p.guard.equals("keep") || !p.focus.equals("keep")))) {
+                    event("VESPER_EXPIRED "+reply.id+" orders");
+                    continue;
+                }
+                if (leadAction || q.snapshot.version()!=0 && q.proposal==0 && legacyPush) {
+                    String action=leadAction ? p.maneuver : p.maneuver.equals("attack") ? "go_current" : "plan_current";
+                    response=coordination.decide(host,sim,q.slot,reply.id,q.snapshot,action,pings.recent(q.sender,frame),
+                            q.coverVersion!=host.coverVersion() || q.expansionVersion!=host.expansionVersion());
+                } else if (PATROL.contains(p.guard)) {
                     response=host.patrolOrder(q.sender,q.whisper,q.patrol,frame-q.frame,p.guard);
                 } else if (EXPANSIONS.contains(p.guard)) {
                     response=expansion(host,live,sim,q,reply.id,p.guard);
@@ -402,6 +427,7 @@ final class AllyRadio {
                                 && p.guard.equals("keep") && p.maneuver.equals("keep");
                     }
                 }
+                if (!leadAction && !p.maneuver.equals("keep")) coordination.supersede(reply.id);
                 event("VESPER_PLAN "+reply.id+" "+p.guard+" "+p.focus+" "+p.maneuver);
             }
             if (addPunchline) {
@@ -413,6 +439,7 @@ final class AllyRadio {
             // The provider treats negative IDs as broadcasts. Never send without a validated human recipient.
             priority();
             boolean sent = targets.length>0 && chat.send(encode(response,whisper),targets);
+            if (sent && q!=null && feedback!=null) feedback.accept("0\tfeedback\t"+reply.id+"\t"+response);
             event((sent?"VESPER_SENT ":"VESPER_FAILED ")+reply.id+" recipients="+targets.length);
         }
     }
