@@ -12,6 +12,7 @@ With optional live chat, you can ping a crossing and ask **“Vesper, can you ke
 
 - **Builds and expands.** She trains Probes, takes gas, establishes a second mineral line and fields Zealots and Dragoons. Her defensive build develops Observers, High Templars with Psionic Storm and Scouts. A raid can interrupt research spending.
 - **Looks out for the team.** When a visible group closes on a friendly base, she can alert allies and ping the threatened location. She calls for help when units from multiple opponents converge on her economy.
+- **[Learns between games](#learn-between-games).** After several early raids on the same flank, she can privately offer an extra patrol and point to the games that led to the suggestion.
 - **[Covers a new mine](#protect-an-expansion).** Ask her to scout ahead, escort your builder and stay until your defenses are ready.
 - **[Takes strategic advice](#codex-strategy-advice).** An optional Codex worker can adjust production and how many fighters join your push.
 - **[Adapts to opponents](#counter-enemy-strategies).** She reacts to repeated Mutalisk sightings and detected cloaked attackers, tries to flank siege tanks and guards likely drop routes.
@@ -54,9 +55,10 @@ The checks run simulated games locally, without advertising a lobby or contactin
 | `./scripts/host-ally.sh crown 1` | The Sunken Crown, one human and Vesper vs three computers |
 | `./scripts/host-ally.sh crown 2 --live-chat` | Defensive play with optional model conversation |
 | `./scripts/host-ally.sh road 2 --live-chat --advisor` | Defensive play with conversation and strategic reviews |
+| `./scripts/host-ally.sh road 2 --live-chat --learn` | Conversation and optional local match history |
 | `./scripts/host-ally.sh road 2 --full` | Aggressive build that launches its own attacks |
 
-The [Finder launcher](scripts/Host%20Allied%20LAN.command) prompts for map, guest count, live chat and strategic reviews. Both model features are off by default. With one human, the second allied flank stays vacant. The number of opponents remains three.
+The [Finder launcher](scripts/Host%20Allied%20LAN.command) prompts for map, guest count, live chat, strategic reviews and local learning. The last three are off by default. With one human, the second allied flank stays vacant. The number of opponents remains three.
 
 **Defense** is the default. Vesper works toward 30 workers, three Gateways and a 24-fighter force, increasing replacement capacity as casualties mount. She can support an allied push, respond to a direct order or try to break a late stalemate. **Full** uses a faster attacking build with up to six Gateways and a fixed production plan. Both modes use the ordinary victory conditions. Neither guarantees a match length.
 
@@ -79,6 +81,49 @@ In a match on Mac, press **Control+Return** and check for **To Allies**. Mention
 | “Vesper, let’s go now.” | She checks readiness and declines an early launch. |
 
 In the lobby, mention her before choosing a race to allow time for a reply. Lobby conversations are public and cannot issue match orders. In a match, Vesper sends replies to allied humans or privately to the whispering player. Your own message still goes to the channel you selected.
+
+### Learn between games
+
+Vesper can look for **repeated early raids on an ally’s main** and offer one change for the next game. Learning is off by default. To enable it with conversation on The Glass Road, run
+
+```sh
+./scripts/host-ally.sh road 2 --live-chat --learn
+```
+
+Add `--advisor` for independent strategic reviews. With `--learn` alone, the host records eligible games locally and makes no offers. Learning requires Defense mode. Tell guests before enabling it.
+
+**What counts.** Every 24 frames during the first ten minutes at Fastest, the replay review looks for at least three enemy fighters within 18 tiles of the starting base, visible to Vesper through her own or shared sight. Two successive sightings count as a raid. A single game contributes at most one hit per player. Pressure at expansions, undetected attackers and smaller skirmishes can escape this measure.
+
+Vesper checks up to the last five qualifying games for the **same player alias, map and physical flank**. Different races can contribute. A seat swap or map change keeps the histories separate. She needs a raid in at least three distinct games. At most one player gets a private offer each game. If both qualify, she picks the higher recent raid fraction, breaking ties in favor of the first flank.
+
+> **Vesper** · Early raids at NW in 3/4 games. Try up to 2 more guards until 10 min?
+
+Reply by whisper in your own words. Only the recipient can accept. An unanswered offer expires three minutes into the game.
+
+| What you could say | What happens |
+| --- | --- |
+| “Which games made you think of that?” | She gives up to three short match IDs and the time of each raid. Match the prefixes against the local report. |
+| “Let’s try the extra guards this time.” | Up to two spare fighters patrol your main until minute ten, keeping six at home and preserving both normal patrols. |
+| “Actually, skip the extra patrol today.” | She drops the adjustment for this game, even after accepting. |
+| “Please stop suggesting this patrol in future games.” | She stops offering it for this profile. The host can resume it later. |
+
+Player directions take priority. Emergencies and other assignments can suspend the patrol. A direct guard order cancels it. The next match requires a fresh decision.
+
+**Inspect and control the history.** Run these from the project root. The HTML report opens from the local path printed by the command. Regenerate it after changes. `PROFILE` means the complete key shown next to a flank.
+
+```sh
+./scripts/history.sh show
+./scripts/history.sh report
+./scripts/history.sh resume PROFILE
+./scripts/history.sh forget PROFILE
+./scripts/history.sh reset
+```
+
+Use `forget` to erase one profile’s observations or `reset` to clear the whole learning history. Both keep the original replay and Markdown review files. Chat can pause suggestions but cannot erase files. The host takes a snapshot before the lobby, so manage stored history between games.
+
+The loader accepts completed Vesper-hosted Top vs Bottom replays on the two supplied maps with one or two human allies and three computers. Enable learning when hosting to include later games automatically. To review an older eligible replay, run `./scripts/review-match.sh '/path/to/match.rep' --learn`. Import in play order because the ledger uses insertion order. It retains up to 120 matches. An older replay imported without a record of the patrol decision goes into the usual group. Incomplete recordings, departures and duplicates are skipped. Games shorter than ten minutes are listed separately from comparisons.
+
+**Read the comparison carefully.** The extra patrol group requires actual time assigned. An accepted but unavailable patrol stays out of both groups. Backup records when at least two of Vesper’s fighters were seen near the main, regardless of orders. Arrival can precede a raid or come too late. Worker and building losses cover the player’s entire economy during the opening. The report shows observed differences across games. It cannot establish that the patrol caused a change.
 
 ### Protect an expansion
 
@@ -185,6 +230,7 @@ Each player has a separate marker and assignment. If you ping two different loca
 - LAN hosting advertises the lobby to the local network. Other players see the lobby name, map and player aliases.
 - Enabling live chat uses the host’s Codex account and may consume its usage allowance. Tell participants first. Requests can include addressed messages, whispers, aliases, flank, game status, recent ping context and up to three prior exchanges from the same channel within two minutes. Lobby, allied and individual whisper histories are kept separate in memory.
 - Strategy reviews send only a match summary to Codex. It includes game time, Vesper’s resources, unit counts, technology, changes in income and combat losses, the visible allied fighter count, recent air and ground peaks per opponent and the previous recommendation. The strategy worker receives no chat, player names or replay files.
+- The local ledger under `build/sc4j/history/` stores match fingerprints, player keys derived from lowercased aliases, map and seat, race, result, timing, sightings, losses and patrol duration. It contains no raw names or conversation. Anyone who knows an alias may be able to match its key. Keep it private. The chat worker receives the offer state for a relevant whisper. The host supplies the evidence locally. The strategy worker receives no history.
 - Logs, replays and reviews can contain identifying information. They stay under the ignored `build/` directory in the standard workflow. Review them before sharing a bug report.
 
 ## How it works
@@ -196,6 +242,7 @@ The latency-sensitive work runs locally in Java. Independent Python workers hand
 | LAN and starts | [AllyHost](scripts/AllyHost.java), [AllyStarts](scripts/AllyStarts.java), [LocalLanGuest](scripts/LocalLanGuest.java) | Host and synchronize the game. Search normal lobby seeds for neighboring starts. |
 | Production | [AllyEconomy](scripts/AllyEconomy.java), [AllyBuild](scripts/AllyBuild.java) | Spend resources, place buildings, train units and schedule research. |
 | Defense and scouting | [AllyTactics](scripts/AllyTactics.java), [AllyWatch](scripts/AllyWatch.java), [AllyRecon](scripts/AllyRecon.java), [AllyIntel](scripts/AllyIntel.java) | Track visible threats, remember sightings and decide how to split forces. |
+| Learning | [MatchEvidence](scripts/MatchEvidence.java), [AllyHistory](scripts/AllyHistory.java), [AllyLearning](scripts/AllyLearning.java), [HistoryReport](scripts/HistoryReport.java) | Measure openings, match recent games to a flank, ask before changing patrols and compare outcomes. |
 | Expansion cover | [AllyMines](scripts/AllyMines.java), [AllyExpansion](scripts/AllyExpansion.java) | Resolve mine sites, check routes, follow workers and hand over to defenses. |
 | Strategy | [AllyAdvisor](scripts/AllyAdvisor.java) | Summarize recent sight, validate advice and expire temporary production and support changes. |
 | Enemy strategies | [AllyCounter](scripts/AllyCounter.java), [AllyFlank](scripts/AllyFlank.java) | Weigh visible evidence for each opponent, adjust production and divert spare fighters. |
@@ -209,7 +256,7 @@ Vesper knows the terrain of these two maps. Her threat estimates use sightings a
 
 ## What has been tested
 
-The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover, adaptive production, expansion escorts and strategy reviews. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The latest team interactions still need an end-to-end check on two native clients.
+The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover, adaptive production, expansion escorts, strategy reviews and learned patrols. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The latest team interactions still need an end-to-end check on two native clients.
 
 This is an experimental LAN project for two specific maps and a Protoss teammate. It has no Battle.net matchmaking support. StarCraft and Brood War are Blizzard titles. This independent project includes its own code and custom scenarios. You supply the game installation. SC4J and the map tools are separate upstream projects.
 

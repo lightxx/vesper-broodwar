@@ -19,8 +19,12 @@ final class SupportCheck {
     private static boolean model;
 
     @FunctionalInterface
-    private interface Fixture {
+    interface Fixture {
         void play(AllyHost h,LiveGame live,ReplayRuntime rt) throws Exception;
+    }
+
+    static void quietGame(AllyHost h,GameData data,Fixture test) throws Exception {
+        withGame(h,data,Scenario.ADVISOR,test);
     }
 
     private static void withGame(AllyHost h,GameData data,Scenario scenario,Fixture test) throws Exception {
@@ -186,6 +190,11 @@ final class SupportCheck {
         try (var work=WorkService.create(WorkSettings.createDefault());
              var data=GameData.loadFrom(LocalLanGuest.INSTALL,work.getRoot().getCompute())) {
             if (!List.of(args).contains("--retreat-only") && !List.of(args).contains("--counter-only")) {
+                if (!List.of(args).contains("--expansion-only")) {
+                    HistoryCheck.run(data,model);
+                    PatrolCheck.run(data);
+                    if (List.of(args).contains("--history-only")) return;
+                }
                 AdvisorCheck.rules();
                 var pair=new AdvisorCheck();
                 withGame(new AllyHost("road",2),data,Scenario.ADVISOR,pair::control);

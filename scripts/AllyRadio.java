@@ -11,7 +11,7 @@ import static org.fogofwarlabs.sc4j.scr.content.ScrUnitIds.*;
 
 /** One match, one operator. Game messages travel through SC4J's chat channel, separate from turns. */
 final class AllyRadio {
-    private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, int coverVersion, int expansionVersion, AllyPings.Mark mark) {}
+    private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, int coverVersion, int expansionVersion, int patrol, AllyPings.Mark mark) {}
     private record Decision(String guard, String focus, String maneuver) {}
     private record Reply(int id, String line, Decision plan) {}
     private record Dispatch(int id,int sender,boolean whisper,int version) {}
@@ -20,6 +20,7 @@ final class AllyRadio {
     private final ArrayBlockingQueue<Reply> replies = new ArrayBlockingQueue<>(16);
     final AllyPings pings=new AllyPings();
     private final int[] lastCoverDecision=new int[8], lastExpansion=new int[8];
+    private static final Set<String> PATROL=Set.of("patrol_accept","patrol_skip","patrol_pause","patrol_why","patrol_reserve");
     private static final Set<String> EXPANSIONS=Set.of("expand_ping","expand_natural","expand_n","expand_ne",
             "expand_e","expand_se","expand_s","expand_sw","expand_w","expand_nw","expand_wgas","expand_egas","expand_cancel");
     private final int[] lastReadiness=new int[8];
@@ -39,13 +40,13 @@ final class AllyRadio {
     boolean decision(String line) {
         String[] parts=line.split(" ",6);
         if (parts.length!=6 || !parts[0].equals("decide") || !parts[1].matches("[1-9][0-9]{0,7}")
-                || !(EXPANSIONS.contains(parts[2]) || Set.of("keep","first","second","home","watch","post",
+                || !(PATROL.contains(parts[2]) || EXPANSIONS.contains(parts[2]) || Set.of("keep","first","second","home","watch","post",
                         "release","screen","unscreen").contains(parts[2]))
                 || !Set.of("keep","auto","air","research","detection","antiair").contains(parts[3])
                 || !Set.of("keep","auto","attack","regroup","prepare","ready","delay").contains(parts[4])
                 || !clean(parts[5]) || parts[5].getBytes(StandardCharsets.UTF_8).length>78) return false;
         // A location request cannot also trigger a global attack or production change.
-        if ((AllyPosts.action(parts[2]) || coverAction(parts[2]) || EXPANSIONS.contains(parts[2])) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
+        if ((PATROL.contains(parts[2]) || AllyPosts.action(parts[2]) || coverAction(parts[2]) || EXPANSIONS.contains(parts[2])) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
         return replies.offer(new Reply(Integer.parseInt(parts[1]),parts[5],new Decision(parts[2],parts[3],parts[4])));
     }
 
@@ -103,6 +104,10 @@ final class AllyRadio {
     private static int[] teamIds(LiveGame live,Game sim) {
         return java.util.stream.IntStream.range(0,6).filter(p -> ally(live,sim,p))
             .map(live::getPlayerId).filter(id->id>=0 && id<8).distinct().toArray();
+    }
+
+    boolean whisper(int net,String line) {
+        return net>=0 && net<8 && chat.send(encode(line,true),new int[]{net});
     }
 
     boolean tellTeam(LiveGame live,Game sim,String line) {
@@ -241,13 +246,14 @@ final class AllyRadio {
             if (requests.size()>=16) continue;
             int id=++serial;
             var mark=pings.recent(net,frame);
-            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),host.coverVersion(),host.expansionVersion(),mark));
+            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),host.coverVersion(),host.expansionVersion(),host.patrolTicket(net,privateLine),mark));
             String name=slots.get(slot).getName();
             if (!clean(name)) name="ally";
             String channel=privateLine?"private":"team", flank=slot==first?"first":"second";
             // Only the speaker's own assignment can be referred to as "my guard".
             String state="frame="+frame+" "+status(sim,me)+" "+host.teamState()
                     +", "+host.coverStatus(privateLine,net)+", "+host.expansionStatus(privateLine,net)
+                    +(host.learning==null ? "" : host.learning.context(net,privateLine))
                     +host.posts.context(mark,net,privateLine,frame);
             if (mind!=null) {
                 String a=slots.get(first).getName(), b=slots.get(second).getName();
@@ -281,7 +287,9 @@ final class AllyRadio {
                     event("VESPER_EXPIRED "+reply.id+" focus");
                     continue;
                 }
-                if (EXPANSIONS.contains(p.guard)) {
+                if (PATROL.contains(p.guard)) {
+                    response=host.patrolOrder(q.sender,q.whisper,q.patrol,frame-q.frame,p.guard);
+                } else if (EXPANSIONS.contains(p.guard)) {
                     response=expansion(host,live,sim,q,reply.id,p.guard);
                     if (response==null) continue;
                 } else if (coverAction(p.guard)) {

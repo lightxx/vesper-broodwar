@@ -25,6 +25,8 @@ public final class ReviewMatch {
     private int frame;
     private String failure;
     private int interval;
+    private MatchEvidence evidence;
+    private String skipped;
 
     private static String text(String raw) {
         return raw.replaceAll("[\\p{Cntrl}]+", " ").replace("&","&amp;").replace("<","&lt;")
@@ -121,7 +123,7 @@ public final class ReviewMatch {
         }
     }
 
-    private void read(Path source) throws Exception {
+    private void read(Path source,boolean learn) throws Exception {
         file = ReplayFile.parse(Files.readAllBytes(source));
         var header = file.getHeader();
         long length = header.getFrames();
@@ -129,9 +131,15 @@ public final class ReviewMatch {
         interval = STEP * Math.max(10, (int) Math.ceil(length / (STEP * 60.0 * 8)) * 60);
         if (length < STEP * 180) interval = STEP*30;
         if (file.getMapData() == null) throw new IllegalArgumentException("Missing embedded map");
+        var map=ChkFile.parseTolerant(file.getMapData());
+        if (learn) {
+            try { evidence=new MatchEvidence(file,map); }
+            catch (MatchEvidence.Skip ex) { skipped=ex.getMessage(); }
+            catch (Exception ex) { skipped="Unable to verify replay or map"; }
+        }
         try (var work = WorkService.create(WorkSettings.createDefault());
              var data = GameData.loadFrom(Path.of("/Applications/StarCraft"), work.getRoot().getCompute());
-             var rt = new ReplayRuntime(file, ChkFile.parseTolerant(file.getMapData()),data,640,480,100000)) {
+             var rt = new ReplayRuntime(file,map,data,640,480,100000)) {
             rt.start(0);
             if (rt.getFailure() != null) throw rt.getFailure();
             Game game = rt.getGame();
@@ -162,9 +170,24 @@ public final class ReviewMatch {
                 if (next != frame+1) throw new IllegalStateException("Playback stopped or skipped a frame in " + rt.getPhase());
                 stalls = 0;
                 frame = next;
-                if (frame % STEP == 0 || frame == length)
-                    for (Seat s : players) s.sample(game,frame,frame%interval == 0 || frame == length);
+                if (frame % STEP == 0 || frame == length) for (Seat s : players) {
+                    s.sample(game,frame,frame%interval == 0 || frame == length);
+                    if (evidence!=null) evidence.sample(game,s.slot,frame,s.last.state,s.second,
+                            s.last.deadWorkers,s.last.deadBuildings);
+                }
             }
+        }
+    }
+
+    private String history(Path trial) {
+        if (failure!=null) return "History skipped. Incomplete playback.";
+        try {
+            if (evidence==null) throw new MatchEvidence.Skip(skipped);
+            return evidence.save(frame,trial);
+        } catch (MatchEvidence.Skip ex) {
+            return "History skipped. "+ex.getMessage()+".";
+        } catch (Exception ex) {
+            return "History skipped. Could not record match ("+ex.getClass().getSimpleName()+").";
         }
     }
 
@@ -238,11 +261,19 @@ public final class ReviewMatch {
 
     public static void main(String[] args) throws Exception {
         Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
+        if (args.length<1 || args.length>3 || (args.length>1 && !args[1].equals("--learn")))
+            throw new IllegalArgumentException("ReviewMatch INPUT [--learn [TRIAL_PATH]]");
+        boolean learn=args.length>1;
         Path source=Path.of(args[0]).toRealPath();
         var run = new ReviewMatch();
-        try { run.read(source); }
+        try { run.read(source,learn); }
         catch (Exception ex) { run.failure=ex.toString(); }
         run.report(source);
+        if (learn) {
+            String result=run.history(args.length==3 ? Path.of(args[2]) : null);
+            run.line("\n## Local history\n\n%s",text(result));
+            System.out.println(result);
+        }
         Path folder=Files.createDirectories(Path.of("build/sc4j/reviews"));
         String stem=source.getFileName().toString().replaceFirst("(?i)\\.rep$","").replaceAll("[^A-Za-z0-9._-]+","-").replaceAll("-+","-");
         String stamp=LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS"));

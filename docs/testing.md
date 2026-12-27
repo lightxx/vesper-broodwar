@@ -30,6 +30,25 @@ The capped matches both reached 18,000 frames with verified replays. The solver 
 
 The opening test uses a fixed initial seed of 2001 so its timing assertions are repeatable. This is a specific scenario. In alternate Crown openings, a raid diverted the first defender before the waypoint check (initial seed 314159), and both idle allies were eliminated before Dragoon range completed (1001). To investigate an alternate opening, set `JAVA_TOOL_OPTIONS=-Dvesper.fixtureSeed=314159` for the check command. A timing assertion can fail under that pressure.
 
+## Learning and patrols
+
+```sh
+./scripts/check-ally.sh --history-only
+./scripts/check-ally.sh --history-only --model-chat
+./scripts/check-ally.sh --history-replays
+```
+
+Tests use disposable history directories. Only the second command sends synthetic dialogue to the configured model and uses account quota. The last command simulates a separate game and plays its saved replays through the actual review program.
+
+- **Replay eligibility.** A Crown game with two idle human seats ended in defeat at frame 18,106. The 2,400-frame partial recording was rejected. The complete recording added two measurements, and saving the same commands with a different timestamp added none. The southwest raid appeared at 7:27 and two Vesper fighters were observed nearby at 7:38. These times measure different events. A separate single-guest Road match ended at frame 11,317 and was excluded from ten-minute comparisons.
+- **History and privacy.** The checks reload the ledger, change maps and seats, add one severe loss, reject a mismatched patrol record, compare later games, age out old sightings, pause and resume suggestions, remove a profile and reset the history. Another sender cannot accept a private offer. A late reply cannot restart a canceled patrol.
+- **Conversation.** A live model run distinguished a question from consent, identified a request for the supporting matches, accepted extra guards in English and canceled them in German. Java generated the evidence, including the timestamps.
+- **Physical patrols.** The paired trials place six Dragoons at the start and another six at frame 48. A normal patrol keeps eight at home with two near each allied natural. An accepted offer leaves six at home, preserves both ordinary patrols and moves two more to the selected main. All twelve followed a later explicit guard order to the opposite flank.
+
+The patrol checks use staged units and ordinary SC4J movement. They measure where the units went. Whether this adjustment improves survival in live games is still open.
+
+With the public test seed, both extra guards arrived by frame 912 on Crown NW, 936 on Crown SW and 960 on both Road flanks. From dispatch at frame 48 this took about 36 to 38 seconds at Fastest. [Learning controls and interpretation](../README.md#learn-between-games)
+
 ## Expansion escorts and strategy
 
 ```sh

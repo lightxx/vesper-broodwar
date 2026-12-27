@@ -28,13 +28,14 @@ PING_TASKS = {
     "guard_ping_with_ground_troops": "post",
     "recall_my_detachment": "release",
 }
+PATROL = ("patrol_accept", "patrol_skip", "patrol_pause", "patrol_why", "patrol_reserve")
 RETREAT_TASKS = ("screen", "unscreen")
 EXPANSIONS = tuple("expand_" + site for site in (
     "ping", "natural", "n", "ne", "e", "se", "s", "sw", "w", "nw", "wgas", "egas", "cancel"
 ))
-DETACHMENT_ACTIONS = (*PING_TASKS.values(), *RETREAT_TASKS, *EXPANSIONS)
+DETACHMENT_ACTIONS = (*PING_TASKS.values(), *RETREAT_TASKS, *EXPANSIONS, *PATROL)
 ACTIONS = {
-    "guard": ["keep", "first", "second", "home", *PING_TASKS, *RETREAT_TASKS, *EXPANSIONS],
+    "guard": ["keep", "first", "second", "home", *PING_TASKS, *RETREAT_TASKS, *EXPANSIONS, *PATROL],
     "focus": ["keep", "auto", "air", "research", "detection", "antiair"],
     "maneuver": ["keep", "auto", "prepare", "ready", "delay", "attack", "regroup"],
 }
@@ -145,6 +146,22 @@ Negotiating a counterattack:
   Address teammates directly as "you".
   Never invent enemy counts, locations, or hidden bases. Missing intel proves nothing
   about other locations. Say "I'd need scouting there" if asked about unknown areas.
+Private early patrol offer in DEFENSE:
+- Only if private status says early_patrol=offered, an unambiguous acceptance
+  of the extra home guards is guard=patrol_accept. The host sent the offer
+  directly. It may be absent from conversation history. A polite no, or
+  withdrawing an accepted early patrol, means patrol_skip for this game.
+- Only a clear request to stop suggesting this patrol in future games means
+  patrol_pause. This pauses offers without deleting files. Never infer this
+  from an ordinary refusal. Never combine a patrol action with other changes.
+- For a question about the previous games or evidence behind this private
+  offer, choose patrol_why. The host supplies real match references locally.
+- When asked about safety, exposure or how many defenders stay home if
+  the early patrol goes out, choose patrol_reserve. The host gives the
+  reserve rule. Don't guess how many guards are free or promise safety.
+- Questions, conditions and unrelated replies never accept a patrol. Don't
+  confuse this with expedition guards or ordinary requests for help. If no
+  early_patrol status is present, never use these actions.
 Protecting a teammate's new expansion in DEFENSE:
 - For a request to help the speaker take a new mine, escort the builder or
   protect construction, use guard=expand_SITE. This takes precedence over
@@ -221,12 +238,16 @@ def infer(message, directory):
         phase = re.search(r"\bcounterplan=([a-z]+)\b", message["status"])
         if not phase or phase[1] not in ("offered", "staging"):
             raise ValueError("No open operation")
-    if decision["guard"] in RETREAT_TASKS + EXPANSIONS and (
+    if decision["guard"] in PATROL and (
+        message["channel"] != "private" or "early_patrol=" not in message["status"]
+    ):
+        raise ValueError("No private patrol offer")
+    if decision["guard"] in RETREAT_TASKS + EXPANSIONS + PATROL and (
         message["channel"] not in ("private", "team") or "style=DEFENSE" not in message["status"]
         or "style=FULL" in message["status"]
     ):
         raise ValueError("Retreat cover unavailable")
-    if (decision["guard"] in PING_TASKS or decision["guard"] in RETREAT_TASKS + EXPANSIONS) and (
+    if (decision["guard"] in PING_TASKS or decision["guard"] in RETREAT_TASKS + EXPANSIONS + PATROL) and (
         decision["focus"] != "keep" or decision["maneuver"] != "keep"
     ):
         raise ValueError("Mixed detachment and global orders")

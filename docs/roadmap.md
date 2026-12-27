@@ -53,9 +53,12 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 
 ## 6. Learn between games
 
-Explore opt-in local summaries of repeated patterns with a way to inspect and reset them. Keep one-off observations tentative. The current conversation history is match-local.
+**Implemented and tested headlessly. Native-client playtest pending.**
 
-**Test** changed seats, different maps, a single unusual loss and a full reset.
+- [x] [Keep optional local history](../README.md#learn-between-games) of completed games. Skip duplicate saves and incomplete recordings.
+- [x] Offer an extra early patrol by whisper after repeated raids. Let the player inspect evidence, accept, decline or pause offers.
+- [x] [Compare ordinary patrols with extra assignments](testing.md#learning-and-patrols) and track physical presence separately. Support individual removal and full reset.
+- [ ] Verify private offers with two native clients, then compare actual games over time.
 
 ## 7. Debrief the match
 

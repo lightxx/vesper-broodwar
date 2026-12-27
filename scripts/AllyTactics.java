@@ -84,6 +84,8 @@ public final class AllyTactics {
     private final List<Unit> friendlies = new ArrayList<>();
     private final List<Contact> contacts = new ArrayList<>();
     private int flank, nextScan, scout, pressure, nextReport;
+    private int learnedSide;
+    private final Set<Integer> patrolGuards=new HashSet<>();
     private boolean attacking;
     private String directive = "auto";
     private static final int PUSH_SIZE = 18;
@@ -457,6 +459,16 @@ public final class AllyTactics {
         this.flank = flank;
     }
 
+    // The host resolves the accepted suggestion to the current ally's seat.
+    // This counts assignments only. The replay measures physical arrivals.
+    void learnedPatrol(int side) {
+        if (side < -1 || side > 1) throw new IllegalArgumentException("Expected -1, 0 or 1");
+        if (side!=learnedSide) patrolGuards.clear();
+        learnedSide=side;
+    }
+
+    boolean extraPatrol() { return !patrolGuards.isEmpty(); }
+
     // The replay evaluator uses this same read-only observation pass, without issuing any orders.
     void scan(Game sim,int frame) {
         observe(sim,frame);
@@ -498,16 +510,18 @@ public final class AllyTactics {
         Point rally = forward ? rallies[flank+1] : frame < 5300 ? rallies[1] : natural(starts[center]).shift(0,4);
         if (!observers.isEmpty() || !templars.isEmpty()) support(live,sim,frame,rally);
         if (army.isEmpty()) {
+            patrolGuards.clear();
             attacking = warned = launched = false;
             if (sortie!=null) endSortie(frame);
             scout = 0;
             return;
         }
         if (escorting() || covering() || joint!=null || returning!=null || directive.equals("prepare") || majorPush || style == AllyStyle.DEFENSE && !breakStalemate(sim,frame)) {
-            defendTeam(frame,ranged,rally,forward,live);
+            defendTeam(frame,ranged,rally,forward,live,sim);
             return;
         }
         Contact goal = objective(ranged);
+        patrolGuards.clear();
         int n = army.size();
         if (!attacking && n >= PUSH_SIZE && pressure <= n/4) attacking = true;
         if (n <= 8) attacking = false;
@@ -642,7 +656,7 @@ public final class AllyTactics {
         nextSortie=frame+720;
     }
 
-    private void defendTeam(int frame,boolean ranged,Point rally,boolean forward,LiveGame live) {
+    private void defendTeam(int frame,boolean ranged,Point rally,boolean forward,LiveGame live,Game sim) {
         int n=army.size();
         boolean manual=directive.equals("attack");
         boolean staging=directive.equals("prepare");
@@ -700,8 +714,7 @@ public final class AllyTactics {
         }
         if (style==AllyStyle.DEFENSE && !holding && !forward && breakAt==0 && distress==null) {
             for (var f:free) {
-                int order=f.unit.getPrimaryOrder();
-                if (order!=ScrOrderIds.ATTACK_UNIT && order!=ScrOrderIds.MOVE_TO_ATTACK)
+                if (!engaged(f))
                     flankPlan.available(f.handle,f.unit.getUnitId(),f.pos.x,f.pos.y);
             }
             Point fight=alarm!=null ? alarm.pos : front;
@@ -748,6 +761,21 @@ public final class AllyTactics {
             forward=true;
         }
         int flankSize=forward ? 0 : Math.min(staging ? 2 : 10,Math.max(0,(free.size()-6)/3));
+        // Keep both normal patrols (which may move to the naturals) and six at home.
+        // Reserve the same two units on successive scans. A detour around terrain
+        // can make a guard farther from its post than another unit still at home.
+        int extra=Math.min(2,free.size()-6-2*flankSize);
+        int slot=Math.floorMod(center+learnedSide,6);
+        if (learnedSide!=0 && extra>0 && frame<10*AllyIntel.MINUTE && canAdvise()
+                && !attacking && !holding && !recentWarning(frame) && free.size()==n
+                && homes.contains(starts[slot]) && AllyRadio.ally(live,sim,slot)
+                && free.stream().noneMatch(AllyTactics::engaged)) {
+            var post=toward(starts[slot],rallies[learnedSide+1],8);
+            free.sort(Comparator.comparingInt(f -> patrolGuards.contains(f.handle) ? -1 : f.pos.distance(post)));
+            patrolGuards.clear();
+            for (int i=0;i<extra;i++) patrolGuards.add(free.get(i).handle);
+            assignInOrder(free,orders,new Mission(post,0,true),extra,false,frame);
+        } else patrolGuards.clear();
         if (flankSize>0) for (int side : new int[]{-1,1}) {
             Point base=starts[Math.floorMod(center+side,6)];
             if (!homes.contains(base)) continue;
@@ -794,6 +822,11 @@ public final class AllyTactics {
     private void assign(List<Fighter> free,Map<Mission,ArrayList<Fighter>> orders,Mission task,
                         int limit,boolean air,int frame) {
         free.sort(Comparator.comparingInt(f -> f.pos.distance(task.pos)));
+        assignInOrder(free,orders,task,limit,air,frame);
+    }
+
+    private void assignInOrder(List<Fighter> free,Map<Mission,ArrayList<Fighter>> orders,Mission task,
+                               int limit,boolean air,int frame) {
         for (var it=free.iterator(); it.hasNext() && limit>0;) {
             var f=it.next();
             if (air && !f.ranged) continue;
@@ -1238,10 +1271,15 @@ public final class AllyTactics {
         return choice;
     }
 
+    private static boolean engaged(Fighter fighter) {
+        int order=fighter.unit.getPrimaryOrder();
+        return order==ScrOrderIds.ATTACK_UNIT || order==ScrOrderIds.MOVE_TO_ATTACK;
+    }
+
     private boolean needsOrder(Fighter fighter, Mission task, int frame) {
+        if (engaged(fighter)) return false;
         Unit u = fighter.unit;
         int order = u.getPrimaryOrder();
-        if (order == ScrOrderIds.ATTACK_UNIT || order == ScrOrderIds.MOVE_TO_ATTACK) return false;
         Sent last = sent.get(fighter.handle);
         if (last != null && frame-last.frame < 48) return false;
         if (last != null && task.pos.near(last.mission.pos,4) && task.handle == last.mission.handle

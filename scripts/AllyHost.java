@@ -36,6 +36,12 @@ public final class AllyHost implements LocalLanGuest.Controller {
         new java.util.concurrent.atomic.AtomicReference<>();
     private AllyRadio radio;
     private boolean conversation, modelChat, strategy;
+    private final java.util.concurrent.atomic.AtomicBoolean patrolOverride=new java.util.concurrent.atomic.AtomicBoolean();
+    AllyLearning learning;
+    int patrolTicket(int sender,boolean whisper) { return learning==null ? 0 : learning.ticket(sender,whisper); }
+    String patrolOrder(int sender,boolean whisper,int ticket,int age,String action) {
+        return learning==null ? "No current patrol offer here." : learning.reply(sender,whisper,ticket,age,action,tactics);
+    }
     AllyAdvisor advisor() { return tactics.advisor; }
     boolean escorting() { return tactics.escorting(); }
     int expansionVersion() { return tactics.expansionVersion(); }
@@ -101,13 +107,19 @@ public final class AllyHost implements LocalLanGuest.Controller {
         boolean chat = options.remove("--live-chat"), operator = options.remove("--operator-chat");
         if (chat && operator) throw new IllegalArgumentException("Only one chat operator can be active");
         boolean full = options.remove("--full"), advisor=options.remove("--advisor");
+        boolean learn=options.remove("--learn");
+        if (full && learn) throw new IllegalArgumentException("--learn requires defensive play");
         if (full && advisor) throw new IllegalArgumentException("--advisor requires defensive play");
         args = options.toArray(String[]::new);
-        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("crown|road 1|2 [test-frames] [--live-chat] [--advisor | --full]");
+        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("crown|road 1|2 [test-frames] [--live-chat] [--advisor] [--learn] [--full]");
         var host = new AllyHost(args[0], Integer.parseInt(args[1]),full ? AllyStyle.FULL : AllyStyle.DEFENSE);
         int frames = args.length == 3 ? Integer.parseInt(args[2]) : Integer.MAX_VALUE;
         if (frames < 1) throw new IllegalArgumentException("Frame limit must be positive");
         host.strategy=advisor;
+        if (learn && (chat || operator)) {
+            try { host.learning=new AllyLearning(AllyHistory.load()); }
+            catch (IOException | IllegalArgumentException e) { log("History unavailable. Playing without patrol suggestions."); }
+        }
         host.modelChat = chat;
         host.conversation = chat || operator;
         host.run(frames);
@@ -165,7 +177,13 @@ public final class AllyHost implements LocalLanGuest.Controller {
                 waitForStart(client, lobby);
                 radio.finishLobby();
                 try (var advice=strategy ? startAdvisor() : null) {
-                    LocalLanGuest.runMatch(client, lobby, data, map, frames, this);
+                    try { LocalLanGuest.runMatch(client, lobby, data, map, frames, this); }
+                    finally {
+                        if (learning!=null) {
+                            String path=System.getProperty("vesper.receipt");
+                            learning.finish(path==null ? null : Path.of(path));
+                        }
+                    }
                 }
             }
         }
@@ -203,6 +221,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
         if (guard.equals("second") && guests!=2 || style==AllyStyle.FULL && !focus.equals("keep")) return false;
         if (tactics.advisor!=null && (!guard.equals("keep") || !focus.equals("keep") || !maneuver.equals("keep")))
             tactics.advisor.clear(economy);
+        if (learning!=null && (!guard.equals("keep") || !maneuver.equals("keep"))) learning.stop(tactics);
         if (!guard.equals("keep")) plan(guard);
         if (!focus.equals("keep")) {
             economy.prioritize(focus);
@@ -228,6 +247,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
             case "regroup", "attack", "auto" -> pendingMode.set(line.strip().toLowerCase(Locale.ROOT));
             default -> { return false; }
         }
+        patrolOverride.set(true);
         return true;
     }
 
@@ -368,6 +388,10 @@ public final class AllyHost implements LocalLanGuest.Controller {
         }
         // Expire before applying queued replies, even between tactical scans.
         tactics.expirePlan(f);
+        if (learning!=null) {
+            if (patrolOverride.getAndSet(false)) learning.stop(tactics);
+            learning.tick(live,sim,tactics,radio);
+        }
         if (radio!=null) radio.tick(live,sim,this);
         if (statRequested) {
             statRequested=false;
