@@ -86,11 +86,15 @@ final class AllyIntel {
         nextOffer=frame+5*MINUTE;
     }
 
+    boolean mayOffer(int owner,int frame) {
+        return frame>=nextOffer && (lastOffer[owner]==0 || frame-lastOffer[owner]>=10*MINUTE);
+    }
+
     Threat strongest(int frame,int homeX,int homeY) {
         if (frame<nextOffer) return null;
         Threat best=null;
         for (int p=0;p<6;p++) {
-            if (lastOffer[p]!=0 && frame-lastOffer[p]<10*MINUTE) continue;
+            if (!mayOffer(p,frame)) continue;
             List<Site> bases=new ArrayList<>();
             int factories=0, miners=0;
             Site target=null;

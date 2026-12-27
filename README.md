@@ -12,6 +12,7 @@ With optional live chat, you can ping a crossing and ask **“Vesper, can you ke
 
 - **Builds and expands.** She trains Probes, takes gas, establishes a second mineral line and fields Zealots and Dragoons. Her defensive build develops Observers, High Templars with Psionic Storm and Scouts. A raid can interrupt research spending.
 - **Looks out for the team.** When a visible group closes on a friendly base, she can alert allies and ping the threatened location. She calls for help when units from multiple opponents converge on her economy.
+- **[Disrupts enemy mining](#economic-containment).** She can raid one exposed expansion, recall the same squad and discuss a joint response to a stronger opponent.
 - **[Learns between games](#learn-between-games).** After several early raids on the same flank, she can privately offer an extra patrol and point to the games that led to the suggestion.
 - **[Covers a new mine](#protect-an-expansion).** Ask her to scout ahead, escort your builder and stay until your defenses are ready.
 - **[Takes strategic advice](#codex-strategy-advice).** An optional Codex worker can adjust production and how many fighters join your push.
@@ -57,6 +58,7 @@ The checks run simulated games locally, without advertising a lobby or contactin
 | `./scripts/host-ally.sh road 2 --live-chat --banter` | Live conversation with occasional jokes and friendly teasing |
 | `./scripts/host-ally.sh road 2 --live-chat --advisor` | Defensive play with conversation and strategic reviews |
 | `./scripts/host-ally.sh road 2 --live-chat --learn` | Conversation and optional local match history |
+| `./scripts/host-ally.sh road 2 --no-containment` | Previous defense without economic raids |
 | `./scripts/host-ally.sh road 2 --full` | Aggressive build that launches its own attacks |
 
 The [Finder launcher](scripts/Host%20Allied%20LAN.command) prompts for map, guest count, live chat, optional banter, strategic reviews and local learning. These optional features are off by default. With one human, the second allied flank stays vacant. The number of opponents remains three.
@@ -178,6 +180,31 @@ Human orders, urgent defense, local counters and existing assignments take prece
 
 An operator actively supervising the running host can type `status` and give a temporary suggestion such as `guide research protect` in the **host terminal**, even with the automatic adviser off. The first choice is `auto`, `research`, `air`, `detection` or `antiair`. The second is `protect`, `balanced` or `support`. These controls stay on the host. Players can keep using ordinary language in game. Automatic reviews run independently of any open Codex conversation.
 
+### Economic containment
+
+Vesper watches enemy mining while she protects the team. A small raid can buy you time to expand or finish upgrades. The default defensive host enables this behavior on both maps. Add `--no-containment` to restore the previous policy. The aggressive `--full` build is unchanged.
+
+| What Vesper estimates | How she responds |
+| --- | --- |
+| Balanced | Keep defending. Lack of recent sightings leaves the opponent’s strength unknown. |
+| Growing | Watch additional productive sites or a busy expansion. When other needs allow, prepare up to four Scouts. |
+| Superior | Look for a recently scouted, exposed expansion. A busy second mine can be enough. |
+| Critical | Four productive sites, or three with a large visible force or rapid reinforcements, get priority for a joint proposal when live chat and a safe route are available. |
+
+Vesper estimates each opponent separately from team vision. She groups nearby Hatcheries into one mineral line and looks for a completed depot and at least three workers. She also tracks production buildings, visible deaths followed by new fighters in the same fight, and the remaining minerals she can see. Scouting reports expire. The labels describe the risk of continued production. She cannot read an opponent’s bank or supply, and a new fighter could have come from somewhere else.
+
+**One mine per raid.** After minute twelve at Fastest, Vesper needs at least 18 available fighters. She sends four Scouts or six ground troops, leaving at least twelve for defense. She needs a sighting from the last minute of at least six workers at a qualifying expansion. Starting bases are excluded. She checks known defenses for weapons that can hit that squad and attacks only visible workers within eight tiles of that depot. The team gets a heads-up when the channel is clear.
+
+The squad gets about twenty seconds at the mine. A warning at home, new defenses, lost contact, heavy losses, a stalled approach or an overriding order can bring it back earlier. Vesper explicitly moves survivors home and waits at least three more minutes before another raid. She can still reinforce an allied attack separately. For unsolicited support she now looks for six allies within twelve tiles of a visible building, keeps twelve defenders and normally sends at most four until she sees a stronger economy.
+
+**Ask how the game is going.** With live chat, try “Vesper, can we afford to attack?” or “Have we recovered from that last wave?” Every tactical scan updates a rolling comparison of Vesper’s mineral income, completed fighters, combat deaths, bases, pressure near allied bases and allies currently in view. She can compare two consecutive minutes once both have elapsed. A drop in visible allies can simply mean lost vision. The optional strategy adviser gets the same information and can change production and the size of voluntary support.
+
+Even without a model, Vesper pauses new economic raids when she loses a base, loses at least eight fighters while her force shrinks by at least six, or mines under 100 minerals with fewer than 600 left in the bank. She checks the last minute of play and lifts the pause when those conditions clear. This leaves team defense and explicit requests available. When a recently scouted rival looks strong, three completed Nexuses and at least 1,500 uncommitted minerals allow Vesper to build toward 48 fighters before suffering heavy losses. She leaves expansions more than 170 tiles from her home rally to Scouts.
+
+**In live chat**, try “Vesper, why that mine?” or “Vesper, please bring those raiders home and hold.” Ask her to resume normal play when ready. These are examples of ordinary conversation. A joint operation still needs agreement, individual readiness and an explicit launch. Silence leaves the proposal waiting until it expires. Vesper’s separate late-game response to heavy losses or a stalemate still gives advance warning.
+
+[See the paired games and replay checks](docs/testing.md#economic-containment)
+
 ### Counter enemy strategies
 
 In **Defense** mode, Vesper tracks sightings from her own units and shared vision. She can change production and explain why even with live chat off. She evaluates each opponent separately. Two Mutalisks from one player and two from another won’t count as a single flock.
@@ -271,6 +298,7 @@ The latency-sensitive work runs locally in Java. Independent Python workers hand
 | Learning | [MatchEvidence](scripts/MatchEvidence.java), [AllyHistory](scripts/AllyHistory.java), [AllyLearning](scripts/AllyLearning.java), [HistoryReport](scripts/HistoryReport.java) | Measure openings, match recent games to a flank, ask before changing patrols and compare outcomes. |
 | Expansion cover | [AllyMines](scripts/AllyMines.java), [AllyExpansion](scripts/AllyExpansion.java) | Resolve mine sites, check routes, follow workers and hand over to defenses. |
 | Strategy | [AllyAdvisor](scripts/AllyAdvisor.java) | Summarize recent sight, validate advice and expire temporary production and support changes. |
+| Economic containment | [AllyContainment](scripts/AllyContainment.java), [AllyRaid](scripts/AllyRaid.java), [AllyProgress](scripts/AllyProgress.java), [Comparison report](scripts/containment-report.py) | Estimate mining activity, allocate a fixed squad and track its return. |
 | Enemy strategies | [AllyCounter](scripts/AllyCounter.java), [AllyFlank](scripts/AllyFlank.java) | Weigh visible evidence for each opponent, adjust production and divert spare fighters. |
 | Retreat cover | [AllyWithdrawal](scripts/AllyWithdrawal.java), [AllyEscape](scripts/AllyEscape.java), [AllyRetreat](scripts/AllyRetreat.java) | Recognize pursuit, find a clear route and track the guards and the withdrawing column. |
 | Joint operations | [AllyOperation](scripts/AllyOperation.java), [AllyRoutes](scripts/AllyRoutes.java), [AllyMarch](scripts/AllyMarch.java) | Track readiness, estimate travel, stage the force and measure arrivals. |
@@ -284,8 +312,8 @@ Vesper knows the terrain of these two maps. Her threat estimates use sightings a
 
 ## What has been tested
 
-The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover, adaptive production, expansion escorts, strategy reviews and learned patrols. A [separate replay check](docs/testing.md#debrief-checks) covers debriefs and incomplete recordings. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The latest team interactions still need an end-to-end check on two native clients.
+The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover, adaptive production, expansion escorts, economic raids, strategy reviews and learned patrols. A [separate replay check](docs/testing.md#debrief-checks) covers debriefs and incomplete recordings. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The latest team interactions still need an end-to-end check on two native clients.
 
 This is an experimental LAN project for two specific maps and a Protoss teammate. It has no Battle.net matchmaking support. StarCraft and Brood War are Blizzard titles. This independent project includes its own code and custom scenarios. You supply the game installation. SC4J and the map tools are separate upstream projects.
 
-[Map design and rebuild instructions](docs/maps.md) · [Replay review and troubleshooting](docs/testing.md#review-a-match) · [Eight-step development plan](docs/roadmap.md)
+[Map design and rebuild instructions](docs/maps.md) · [Replay review and troubleshooting](docs/testing.md#review-a-match) · [Nine-step development plan](docs/roadmap.md)

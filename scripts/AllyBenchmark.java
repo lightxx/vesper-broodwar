@@ -21,6 +21,20 @@ import static org.fogofwarlabs.sc4j.scr.game.session.SyncChecksumUtils.*;
 final class AllyBenchmark {
     static AllyStyle style = AllyStyle.FULL;
     static String plan = "auto";
+    static boolean containment=true;
+
+    // Benchmark-only, map-wide deaths of the target player during a raid. No killer attribution.
+    private record Audit(int owner,int workers,int depots) {
+        static Audit read(PlayerScores score,int p) {
+            return new Audit(p,score.getDeaths(p,TERRAN_SCV)+score.getDeaths(p,ZERG_DRONE)+score.getDeaths(p,PROTOSS_PROBE),
+                    score.getDeaths(p,PROTOSS_NEXUS)+score.getDeaths(p,TERRAN_COMMAND_CENTER)
+                    +score.getDeaths(p,ZERG_HATCHERY)+score.getDeaths(p,ZERG_LAIR)+score.getDeaths(p,ZERG_HIVE));
+        }
+        void report(PlayerScores score,int frame) {
+            var end=read(score,owner);
+            System.out.printf("RAID_AUDIT frame=%d workerLoss=%d depotLoss=%d%n",frame,end.workers-workers,end.depots-depots);
+        }
+    }
     static boolean discussion;
     static final Path INSTALL = Path.of("/Applications/StarCraft");
     static final List<String> MAPS = List.of("crown", "road");
@@ -164,6 +178,8 @@ final class AllyBenchmark {
         var bot = new AllyEconomy(style);
         var tactics = new AllyTactics(scenario,style);
         if (discussion && race.equals("team")) tactics.simulateDiscussion();
+        if (containment && race.equals("team")) tactics.enableContainment();
+        Audit audit=null;
         int offered=0;
         if (plan.equals("prepare")) {
             bot.prepare(true);
@@ -222,6 +238,17 @@ final class AllyBenchmark {
                 bot.pressure(tactics.underAttack());
                 bot.tick(live,sim);
                 tactics.tick(live,sim);
+                if (tactics.scanned(frames)) {
+                    String note=tactics.takeRaidCall();
+                    if (note!=null) System.out.println("VESPER_ECONOMY frame="+frames+" "+note);
+                    var raid=tactics.raid();
+                    if (raid!=null && !raid.returning()) {
+                        if (audit==null) audit=Audit.read(score,raid.target().owner());
+                    } else if (audit!=null) {
+                        audit.report(score,frames);
+                        audit=null;
+                    }
+                }
                 bot.adapt(tactics);
                 // Offline teammates exercise the same staging and release path as chat.
                 if (discussion) {
@@ -298,6 +325,7 @@ final class AllyBenchmark {
                     if (f%4800 == 0) System.out.println(id+" "+time(f)+" "+line);
                 }
             } while (us.getVictoryState() == Player.VICTORY_STATE_NONE && frames < cap);
+            if (audit!=null) audit.report(score,frames);
             rng = sim.getRandom().getState();
             int built=0, structures=0;
             for (var p : computers) {
@@ -356,6 +384,7 @@ final class AllyBenchmark {
 
     public static void main(String[] args) throws Exception {
         var options = new ArrayList<>(Arrays.asList(args));
+        containment=!options.remove("--no-containment");
         if (options.remove("--defense")) style = AllyStyle.DEFENSE;
         if (options.remove("--discuss")) {
             style=AllyStyle.DEFENSE;
@@ -379,7 +408,7 @@ final class AllyBenchmark {
         int cap = args.length>4 ? Integer.parseInt(args[4]) : 64000;
         if (args.length>5 || !(map.equals("all") || MAPS.contains(map)) || !(race.equals("all") || race.equals("team") || race.equals("pair") || RACES.contains(race))
                 || (sweep && (race.equals("team") || race.equals("pair"))) || from<1 || from>Integer.MAX_VALUE-4096 || cap<4800 || cap>1000000)
-            throw new IllegalArgumentException("[all|crown|road] [all|terran|protoss|zerg|team|pair] [first-seed|sweep] [frame-limit] [--defense|--discuss] [--plan=air|antiair|research|detection|prepare]");
+            throw new IllegalArgumentException("[all|crown|road] [all|terran|protoss|zerg|team|pair] [first-seed|sweep] [frame-limit] [--defense|--discuss] [--no-containment] [--plan=air|antiair|research|detection|prepare]");
         Files.createDirectories(out);
         Files.writeString(out.resolve("style.txt"),style+"\n");
         Files.writeString(out.resolve("results.csv"), HEADER+"\n", StandardOpenOption.CREATE_NEW);

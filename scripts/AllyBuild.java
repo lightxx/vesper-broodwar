@@ -152,6 +152,7 @@ final class AllyBuild {
             int army=c.getTypeCount(PROTOSS_ZEALOT,e.owner)+ranged;
             int goal=e.style.defensiveArmy(losses);
             if (e.preparing()) goal=Math.max(goal,32);
+            if (e.fundReserve(minerals)) goal=Math.max(goal,48);
             // Probe production, supply, range and the first detector take precedence.
             if (airDefense && ranged<16 && army<goal+3 && !missing(SINGULARITY_CHARGE)
                     && specialist(PROTOSS_GATEWAY,PROTOSS_DRAGOON,16)) return;
@@ -234,7 +235,7 @@ final class AllyBuild {
                 }
             }
         }
-        if (ground>=12 && specialist(PROTOSS_STARGATE,PROTOSS_SCOUT,e.preparing()?4:2)) return true;
+        if (ground>=12 && specialist(PROTOSS_STARGATE,PROTOSS_SCOUT,e.preparing() || e.airRaid() ? 4 : 2)) return true;
         if (ground < (science || detection ? 7 : 10)) return false;
         if (!science && minerals<650 && sim.getPlayerTable().requirePlayer(e.owner).getGatheredMinerals()>=20000)
             return false;

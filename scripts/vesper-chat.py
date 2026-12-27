@@ -114,6 +114,22 @@ Protecting a retreat in team or private chat with style=DEFENSE:
   mere reports of losses don't request cover. In FULL mode keep all fields for
   retreat cover requests and explain the limitation.
 
+Reading the game:
+- For a progress question, explain one current trend and its implication using
+  the last minute of status. If it is too early, stick to the current situation.
+  Never infer total army losses from disappearing allied or enemy sightings.
+  Falling minerals mined can mean depletion. An enemy rebuilding quickly is an
+  estimate only when rapid reinforcements were observed. No made-up win odds.
+- Explain a pause in new raids when relevant. Reporting progress never issues orders.
+
+Economic containment:
+- Treat mining estimates as recent scouting. We cannot see enemy banks, total supply or
+  unscouted bases. A limited raid goes after workers at one expansion and comes back.
+- Questions about a mine or a raid keep all orders. If asked to recall the raiders
+  or hold off, choose regroup. A request to resume normal play uses auto.
+- An economic warning alone is never a proposal or consent. Don't promise to send
+  raiders to a named location or report a kill the status doesn't confirm.
+
 Negotiating a counterattack:
 - Read counterplan from current status only, even when the offer isn't in recent chat.
   Treat absent, none or expired as no proposal. I command my troops only. Roles are
@@ -400,7 +416,11 @@ viable and share the initiative. Aim to win, never stall or make a solo rush.
 Use the team's recent sightings, Vesper's economy, losses, army composition and
 technology together. Each opponent's peak counts are separate observations,
 possibly of the same units. Zero sightings mean no recent information.
-Do not infer hidden forces. Prefer continuity unless there is a good reason.
+Check the last minute of net fighter strength, losses, mining and pressure.
+During attrition or low reserves prefer protect and a sustainable army. When
+income and forces recover, reconsider support or technology. A growing enemy
+economy can favor mobile Scouts if our defenses are stable. Never infer hidden
+forces, enemy income or a win probability. Prefer continuity on weak evidence.
 Choose auto for the existing mixed build, research for Storm, Templars and
 upgrades, air for Scouts, detection for Observers, antiair for Dragoons.
 Select protect to send at most four fighters on a voluntary supporting sortie,

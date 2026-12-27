@@ -4,6 +4,52 @@
 
 Run these commands from the repository root after installing the runtime. Headless checks use local game data. They do not advertise a lobby, open a game window or require model access unless you explicitly add `--model-chat`.
 
+## Economic containment
+
+The paired test uses two starts per map at Fastest. Vesper plays center Protoss with Terran and Zerg computer allies against one computer opponent of each race. Each control uses the previous defensive policy. Each treatment uses the same resolved seed, map, races and seat assignments with containment enabled. No human requests or simulated agreements were injected. Each game stops on Vesper’s result or at 100,000 frames (70 minutes). A game that reaches the limit without a result stays unresolved.
+
+| Map and seed | Previous defense | With containment | Arrivals / launches | Checkpoint | Enemy minerals Δ |
+| --- | --- | --- | ---: | ---: | ---: |
+| Glass Road 1046 | Win 38:15 | Win 47:27 | 0 / 0 | 38:08 | +11,236 |
+| Glass Road 2114 | Win 46:13 | Loss 56:46 | 0 / 1 | 46:12 | +28,796 |
+| Sunken Crown 1123 | Unresolved 70:00 | Win 58:39 | 1 / 4 | 58:37 | -16 |
+| Sunken Crown 2021 | Unresolved 70:00 | Unresolved 70:00 | 0 / 2 | 69:53 | +24 |
+
+Vesper reached the objective on 1 of 7 raids. Across all launches, 34 of 36 assigned fighters made it back to the home rally. The same unit can participate in more than one mission. The other missions ended early because of home pressure or newly observed defenses. This is a conservative first pass. The four games show a longer pace, but they do not establish reliable economic denial on The Glass Road.
+
+**Who got the workers?** On Crown 1123, four Scouts reached tile 169,60 at 17:57. The target lost 14 SCVs during the mission. A separate replay inspection found all 14 deaths within twelve tiles of the mine. The Terran ally was the last attacker on ten. Vesper was the last attacker on four, and her Scouts gained four kills on those exact frames. All four Scouts made it home by 18:41. The opposing team gathered 5,300 minerals in the next two-minute window versus 5,732 in the control. Other battles contributed to that difference.
+
+**What changed during tuning?** Early scouting sometimes triggered repeated allied support. One preliminary Crown win took just 19:04 with zero worker raids. The revised build with tighter support rules won that start at 58:39. Before the third-base reserve adjustment and long ground crossing limit, Road 1046 was a win at 62:02 with only two Zealots and no Dragoons left. Road 2114 reached the 70-minute cap without a result or surviving fighters. With those adjustments Vesper lost fewer units on 1046 and was defeated outright on 2114. The reserve change trades a larger army now for fewer minerals available later.
+
+**Match awareness.** The rolling trend assessment was added after the paired runs. Separate deterministic tests cover income changes, net losses, pausing new raids, releasing the pause and expiring stale evidence. A live model test using synthetic numbers chose a protective posture after the fighter count fell from 37 to 20, then balanced support with an air focus after a recovery from 21 to 32. The paired results cannot measure the effect of this extra check or the optional adviser.
+
+Two subsequent 24,000-frame team runs with simulated discussion verified both replays. In the Glass Road proposal at frame 14,304, the context showed 18 to 23 fighters and 1,408 minerals gathered versus 1,432 in the preceding minute. The worker receives this summary when enabled. No human took part in these tests.
+
+The mineral difference is the change in all three opponents’ cumulative minerals at the last shared 240-frame checkpoint. Negative values mean the opponents gathered less with containment. Each replay was checked against the live unit and resource checksums every frame, the final random state and technology events. Four pairs cannot establish a win rate or isolate the effect of worker attacks. Scouting, Scout production, support commitments and computer decisions can all diverge. These starts also informed tuning, so treat this as a regression check.
+
+**What counts as a raid.** A launch assigns a fixed squad. Arrival requires at least two of those fighters within ten tiles of the objective. A recall is an order. A return requires a survivor to reach within ten tiles of the home rally. The benchmark separately records the target player’s worker and depot losses anywhere on the map from launch to recall, or game end. Those losses have no killer attribution and never enter Vesper’s decisions.
+
+**Controlled checks.** Synthetic sightings cover the twelve starting locations and 26 expansion sites across these two maps. Additional cases check depleted mineral lines, clustered Hatcheries, fog, overlapping enemy defenses, reinforcement sightings and target expiry. On both maps, separate SC4J scenarios exercise a six-Dragoon attack on workers, four-Scout recalls under home pressure and on a regroup order, a travel deadline and a critical sighting immediately after a quiet planning scan. The last case must produce one proposal with rally instructions and no launch while teammates stay silent.
+
+### Reproduce the comparison
+
+```sh
+./scripts/check-ally.sh --containment-only
+for seed in 1001 2001; do
+    ./scripts/benchmark-ally.sh all team "$seed" 100000 --defense --no-containment
+    ./scripts/benchmark-ally.sh all team "$seed" 100000 --defense
+done
+```
+
+Use the four output directories printed by those commands. Pass the two controls to `--before` and the two containment runs to `--after`.
+
+```sh
+python3 scripts/containment-report.py build/paired \
+    --before "$control1" "$control2" --after "$run1" "$run2"
+```
+
+Open `build/paired/index.html` for the income curves, scouting record and replay links. Keep the original result directories in place. The report also writes `comparison.csv` and `raids.csv`. The latter includes a two-minute income comparison after each arrival when both recordings cover that window.
+
 ## Quick verification
 
 ```sh

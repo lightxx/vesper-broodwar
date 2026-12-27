@@ -189,6 +189,11 @@ final class SupportCheck {
         RetreatCheck.sensor();
         try (var work=WorkService.create(WorkSettings.createDefault());
              var data=GameData.loadFrom(LocalLanGuest.INSTALL,work.getRoot().getCompute())) {
+            if (List.of(args).contains("--containment-only") || List.of(args).stream().noneMatch(a->a.endsWith("-only"))) {
+                ContainmentCheck.run();
+                RaidCheck.run(data);
+                if (List.of(args).contains("--containment-only")) return;
+            }
             if (java.util.Arrays.stream(args).noneMatch(a->a.endsWith("-only") && !a.equals("--banter-only"))) {
                 BanterCheck.run(data);
                 if (model) {

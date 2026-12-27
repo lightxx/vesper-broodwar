@@ -106,17 +106,19 @@ public final class AllyHost implements LocalLanGuest.Controller {
         var options = new ArrayList<>(Arrays.asList(args));
         boolean chat = options.remove("--live-chat"), operator = options.remove("--operator-chat");
         if (chat && operator) throw new IllegalArgumentException("Only one chat operator can be active");
+        boolean containment=!options.remove("--no-containment");
         boolean full = options.remove("--full"), advisor=options.remove("--advisor");
         boolean learn=options.remove("--learn"), banter=options.remove("--banter");
         if (banter && !chat) throw new IllegalArgumentException("--banter requires --live-chat");
         if (full && learn) throw new IllegalArgumentException("--learn requires defensive play");
         if (full && advisor) throw new IllegalArgumentException("--advisor requires defensive play");
         args = options.toArray(String[]::new);
-        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("crown|road 1|2 [test-frames] [--live-chat [--banter]] [--advisor] [--learn] [--full]");
+        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("crown|road 1|2 [test-frames] [--live-chat [--banter]] [--advisor] [--learn] [--full] [--no-containment]");
         var host = new AllyHost(args[0], Integer.parseInt(args[1]),full ? AllyStyle.FULL : AllyStyle.DEFENSE);
         int frames = args.length == 3 ? Integer.parseInt(args[2]) : Integer.MAX_VALUE;
         if (frames < 1) throw new IllegalArgumentException("Frame limit must be positive");
         host.strategy=advisor;
+        if (containment) host.tactics.enableContainment();
         if (learn && (chat || operator)) {
             try { host.learning=new AllyLearning(AllyHistory.load()); }
             catch (IOException | IllegalArgumentException e) { log("History unavailable. Playing without patrol suggestions."); }
@@ -222,7 +224,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
         int losses=scores.getDeaths(slot,PROTOSS_ZEALOT)+scores.getDeaths(slot,PROTOSS_DRAGOON)
                 +scores.getDeaths(slot,PROTOSS_SCOUT)+scores.getDeaths(slot,PROTOSS_HIGH_TEMPLAR);
         return tactics.advisor.tick(frame,tactics.canAdvise(),economy,
-                pt.requirePlayer(slot).getGatheredMinerals(),losses,()->AllyRadio.status(sim,slot));
+                pt.requirePlayer(slot).getGatheredMinerals(),losses,()->AllyRadio.status(sim,slot)+tactics.economyContext());
     }
 
     void attachRadio(AllyRadio channel,boolean chat) {
@@ -463,11 +465,13 @@ public final class AllyHost implements LocalLanGuest.Controller {
         }
         // Give imminent threats and launch signals the channel first.
         if (warning!=null || distress!=null || push!=null) nextCounterNote=f+96;
+        String raidNote=tactics.takeRaidCall();
         if (radio!=null && f>=nextCounterNote) {
             String note=tactics.counterReport(f,economy.priority());
+            if (note==null) note=raidNote;
             if (note==null && guidance!=null) note=guidance;
             if (note!=null && radio.tellTeam(live,sim,note)) {
-                log((note.equals(guidance) ? "VESPER_STRATEGY" : "VESPER_COUNTER")+" frame="+f+" "+note);
+                log((note.equals(guidance) ? "VESPER_STRATEGY" : note.equals(raidNote) ? "VESPER_ECONOMY" : "VESPER_COUNTER")+" frame="+f+" "+note);
                 nextCounterNote=f+96;
             }
         }

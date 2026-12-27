@@ -189,18 +189,187 @@ public final class AllyTactics {
 
     private void updateRetreat(int frame) {
         if (!covering() && !retreat.hasGuest()) return;
-        for (var f:army) retreat.own(f.handle,f.pos.x,f.pos.y,f.ranged);
-        boolean raid=distress!=null || raiders.stream().anyMatch(e->
+        for (var f:army) if (raid==null || !raid.squad().contains(f.handle))
+            retreat.own(f.handle,f.pos.x,f.pos.y,f.ranged);
+        boolean homeRaid=distress!=null || raiders.stream().anyMatch(e->
                 nexuses.stream().anyMatch(n->n.near(e.pos,18)));
-        retreat.finish(raid);
+        retreat.finish(homeRaid);
         if (covering()) {
             String reason=retreat.update(frame);
             if (reason!=null) stopCover(frame,reason,true);
-        } else if (!raid && !directive.equals("regroup") && returning==null) {
+        } else if (!homeRaid && !directive.equals("regroup") && returning==null) {
             for (int seat:new int[]{(center+5)%6,(center+1)%6}) {
                 if (retreat.guest(seat)) startCover(seat,frame,false,false);
                 if (covering()) break;
             }
+        }
+    }
+
+    private final ChkFile scenario;
+    private AllyContainment containment;
+    private final AllyProgress progress=new AllyProgress();
+    private AllyRaid raid;
+    private final List<Miner> miners=new ArrayList<>();
+    private record Miner(int owner,Point pos,int handle) {}
+    private String raidCall;
+    private int nextRaid=12*AllyIntel.MINUTE, nextEconomyNote;
+    private int lastEconomyOwner=-1;
+    private AllyContainment.Level lastLevel;
+    private boolean lastRecovery;
+    private int lastSites;
+
+    void enableContainment() {
+        if (style==AllyStyle.DEFENSE && containment==null) containment=new AllyContainment(scenario);
+    }
+    AllyContainment containment() { return containment; }
+    AllyRaid raid() { return raid; }
+    String takeRaidCall() {
+        String line=raidCall;
+        raidCall=null;
+        return line;
+    }
+    String economyContext() {
+        if (containment==null) return "";
+        var threat=containment.threat();
+        String status=(threat==null ? "no fresh mining evidence" : threat.context())+progress.context();
+        if (raid==null) return ", enemy economy estimate="+status+", no active economic raid";
+        var t=raid.target();
+        return ", enemy economy estimate="+status+", limited worker raid at "+t.x()/32+","+t.y()/32+
+                (raid.returning() ? " returning ("+raid.reason()+")" : raid.arrived() ? " on site" : " en route");
+    }
+
+    private void economyReport(int frame) {
+        var threat=containment.threat();
+        int owner=threat==null ? -1 : threat.owner();
+        var level=threat==null ? AllyContainment.Level.BALANCED : threat.level();
+        int sites=threat==null ? 0 : threat.sites();
+        boolean recovery=threat!=null && threat.recovery();
+        if (owner==lastEconomyOwner && level==lastLevel && sites==lastSites && recovery==lastRecovery) return;
+        System.out.printf("CONTAINMENT frame=%d owner=%d level=%s sites=%d recovery=%s%n",frame,owner,level,sites,recovery);
+        // A newly critical opponent gets a review even if the last quiet scan
+        // found no candidate. The per-team and per-opponent offer limits still apply.
+        if (discuss && level==AllyContainment.Level.CRITICAL && (level!=lastLevel || owner!=lastEconomyOwner))
+            nextDiscussion=frame;
+        if (level!=AllyContainment.Level.BALANCED && frame>=nextEconomyNote && raid==null && !progress.holdRaids()
+                && !breakingStalemate && directive.equals("auto") && !attacking
+                && alarm==null && !underAttack() && joint==null && !recentWarning(frame)
+                && (owner!=lastEconomyOwner || level!=lastLevel)) {
+            raidCall="Scouted "+threat.evidence()+". "+(threat.critical() ? "We should hit together."
+                    : level==AllyContainment.Level.GROWING ? "Watching their mining." : "Looking for an open mine.");
+            nextEconomyNote=frame+3*AllyIntel.MINUTE;
+        }
+        lastEconomyOwner=owner;
+        lastLevel=level;
+        lastSites=sites;
+        lastRecovery=recovery;
+    }
+
+    private String interruptRaid(int frame) {
+        if (underAttack() || alarm!=null || pressure>0 || recentWarning(frame) || called || distress!=null) return "pressure";
+        if (!directive.equals("auto") || flank!=0 || detectionRequested || joint!=null || returning!=null
+                || covering() || escorting() || posts.active() || sortie!=null || attacking || breakAt!=0 || breakingStalemate)
+            return "orders";
+        return null;
+    }
+
+    private boolean councilDue(int frame) {
+        if (!discuss || participants==0 || frame<nextDiscussion || containment==null
+                || !directive.equals("auto") || frame<10*AllyIntel.MINUTE) return false;
+        var enemy=containment.threat();
+        return enemy!=null && enemy.critical() && intel.mayOffer(enemy.owner(),frame);
+    }
+
+    private void tryRaid(int frame,AllyContainment.Target t) {
+        if (t==null || army.size()<18 || frame<nextRaid || progress.holdRaids() || interruptRaid(frame)!=null) return;
+        // A fresh critical sighting gets the first chance at a coordinated response.
+        if (councilDue(frame)) return;
+        Point goal=new Point(t.x(),t.y());
+        var available=army.stream().filter(f->!engaged(f))
+                .sorted(Comparator.comparingInt(f->f.pos.distance(goal))).toList();
+        var squad=new LinkedHashSet<Integer>();
+        if (t.airSafe()) for (var f:available) {
+            if (f.unit.getUnitId()==PROTOSS_SCOUT && recon.safeRoute(frame,f.pos.x,f.pos.y,t.x(),t.y()))
+                squad.add(f.handle);
+            if (squad.size()==4) break;
+        }
+        boolean air=squad.size()==4;
+        if (!air) {
+            // A ground crossing of more than two thirds of the map exposes the
+            // column to unsighted armies for too long. Leave distant lines to Scouts.
+            if (!t.groundSafe() || !goal.near(rallies[1],170)) return;
+            squad.clear();
+            for (var f:available) {
+                if (f.unit.getUnitId()!=PROTOSS_SCOUT) squad.add(f.handle);
+                if (squad.size()==6) break;
+            }
+            if (squad.size()<6) return;
+        }
+        raid=new AllyRaid(t,squad,air,frame,army.size()-squad.size());
+        raidCall="Sending "+squad.size()+" to the mine at "+t.x()/32+","+t.y()/32+". Quick raid, then home.";
+    }
+
+    private void updateRaid(Game sim,int frame) {
+        progress.observe(sim,center,alliedColumn.size(),underAttack() || alarm!=null);
+        economyReport(frame);
+        if (raid==null && interruptRaid(frame)==null) {
+            String note=progress.notice(frame);
+            if (note!=null) raidCall=note;
+            tryRaid(frame,containment.target());
+        }
+        if (raid==null) return;
+        var t=raid.target();
+        Point goal=new Point(t.x(),t.y());
+        int count=0, near=0, closest=Integer.MAX_VALUE;
+        for (var f:army) if (raid.squad().contains(f.handle)) {
+            count++;
+            if (f.pos.near(goal,10)) near++;
+            closest=Math.min(closest,f.pos.distance(goal));
+        }
+        if (!raid.returning()) {
+            String interrupt=interruptRaid(frame);
+            if (interrupt==null && army.size()-count<12) interrupt="reserve";
+            // Only keep an attack order if the same worker is still visible inside the objective.
+            int worker=0, best=Integer.MAX_VALUE;
+            for (var m:miners) if (m.owner==t.owner() && m.pos.near(goal,8)) {
+                if (m.handle==raid.focus()) { worker=m.handle; break; }
+                int d=m.pos.distance(goal);
+                if (d<best) { best=d; worker=m.handle; }
+            }
+            boolean clear=(sim.getMap().getTileFlagsAtPosition(t.x(),t.y()) & (1<<center))==0;
+            raid.update(frame,count,near,(int)Math.sqrt(closest),interrupt,
+                    containment.target(t.owner(),t.x(),t.y()),clear,worker);
+            if (raid.returning() && interrupt==null && count>0)
+                raidCall="Pulling back from "+t.x()/32+","+t.y()/32+". "+count+" still with me.";
+        }
+        if (!raid.returning()) return;
+        int back=0;
+        for (var f:army) if (raid.squad().contains(f.handle)) {
+            if (f.pos.near(rallies[1],10)) raid.release(f.handle);
+            if (raid.released(f.handle)) back++;
+        }
+        if (raid.finished(frame,count,back)) {
+            raid=null;
+            nextRaid=frame+3*AllyIntel.MINUTE;
+        }
+    }
+
+    private void raidOrders(int frame,List<Fighter> free,Map<Mission,ArrayList<Fighter>> orders) {
+        var t=raid.target();
+        Point goal=new Point(t.x(),t.y());
+        Mission move=new Mission(raid.returning() ? rallies[1] : goal,0,true,true);
+        Mission focus=null;
+        if (!raid.returning() && raid.arrived()) for (var m:miners) if (m.handle==raid.focus())
+            focus=new Mission(m.pos,m.handle,false);
+        for (var it=free.iterator();it.hasNext();) {
+            var f=it.next();
+            if (!raid.squad().contains(f.handle)) continue;
+            if (raid.released(f.handle)) continue;
+            it.remove();
+            var task=focus!=null && f.pos.near(goal,12) ? focus : move;
+            var last=sent.get(f.handle);
+            if (last==null || task.handle!=last.mission.handle || frame-last.frame>=120
+                    || task.withdraw && (!last.mission.withdraw || !task.pos.equals(last.mission.pos)))
+                orders.computeIfAbsent(task,k->new ArrayList<>()).add(f);
         }
     }
 
@@ -221,7 +390,7 @@ public final class AllyTactics {
     void simulateDiscussion() { enableDiscussion(); simulatedTeam=true; }
     int proposalId() { return joint==null ? 0 : joint.id; }
     int launchTicket() { return joint==null ? 0 : joint.ticket(); }
-    boolean reserved() { return escorting() || covering() || returning!=null || joint!=null && (preparing() || joint.committed()); }
+    boolean reserved() { return raid!=null || escorting() || covering() || returning!=null || joint!=null && (preparing() || joint.committed()); }
     void timingSent(int frame,boolean sent) {
         if (joint==null || !joint.needsTiming()) return;
         if (sent) {
@@ -244,11 +413,16 @@ public final class AllyTactics {
 
     // Called after the scan. A failed send must not silently put the team on hold.
     boolean propose(Game sim,int frame,java.util.function.Predicate<String> send) {
-        if (!discuss || participants==0 || escorting() || covering() || returning!=null || frame!=nextScan-24 || recentWarning(frame) || frame<nextDiscussion || joint!=null || frame<10*AllyIntel.MINUTE
+        if (!discuss || raid!=null || participants==0 || escorting() || covering() || returning!=null || frame!=nextScan-24 || recentWarning(frame) || frame<nextDiscussion || joint!=null || frame<10*AllyIntel.MINUTE
                 || !directive.equals("auto") || attacking || sortie!=null || breakingStalemate || breakAt!=0
                 || underAttack() || alarm!=null || distress!=null || pushCall!=null || army.size()<14) return false;
         nextDiscussion=frame+120;
         var target=intel.strongest(frame,starts[center].x,starts[center].y);
+        var economy=containment==null ? null : containment.threat();
+        if (economy!=null && economy.critical() && intel.mayOffer(economy.owner(),frame)) {
+            var urgent=new AllyIntel.Threat(economy.owner(),economy.race(),economy.x(),economy.y(),economy.evidence(),0);
+            if (intel.stillKnown(urgent)) target=urgent;
+        }
         if (target==null) return false;
         int defenders=nearbyEnemies(target);
         if (defenders>army.size()) return false;
@@ -262,6 +436,7 @@ public final class AllyTactics {
         if (question.length()>78) question="Saw "+target.evidence()+". Team up at "+target.tile()+"?";
         if (!send.test(question) || !send.test(offer.roles())) return false;
         joint=offer;
+        raidCall=null;
         intel.announced(target,frame);
         return true;
     }
@@ -423,7 +598,7 @@ public final class AllyTactics {
         Point target = alarm != null ? alarm.pos : attacking ? front : null;
         return mode + (target==null ? "" : " at " + target.x/32 + "," + target.y/32)
                 + ", pressure=" + pressure + ", known structures=" + buildings.size()
-                + ", guard=" + flank + ", order=" + directive + ", " + discussion()+warningContext()+counters.context();
+                + ", guard=" + flank + ", order=" + directive + ", " + discussion()+warningContext()+counters.context()+economyContext();
     }
     private Point search, front;
     private int searchSince;
@@ -435,6 +610,7 @@ public final class AllyTactics {
 
     // The comparison fixture disables only the rearguard, with the same defensive policy.
     AllyTactics(ChkFile map, AllyStyle style,boolean enablesRetreats) {
+        scenario=map;
         this.style = style;
         recon=new AllyRecon(map);
         posts=new AllyPosts(map,recon);
@@ -515,6 +691,7 @@ public final class AllyTactics {
         if (expansion!=null) updateExpansion(live,sim,frame);
         if (retreat!=null) updateRetreat(frame);
         updatePlan(frame,sim);
+        if (containment!=null) updateRaid(sim,frame);
         if (army.isEmpty()) { returning=null; returningHandles.clear(); }
         Point requested = starts[Math.floorMod(center+flank,6)];
         boolean forward = flank != 0 && homes.contains(requested);
@@ -527,7 +704,9 @@ public final class AllyTactics {
             scout = 0;
             return;
         }
-        if (escorting() || covering() || joint!=null || returning!=null || directive.equals("prepare") || majorPush || style == AllyStyle.DEFENSE && !breakStalemate(sim,frame)) {
+        boolean reviewFirst=councilDue(frame) && !breakingStalemate && breakAt==0;
+        if (raid!=null || reviewFirst || escorting() || covering() || joint!=null || returning!=null
+                || directive.equals("prepare") || majorPush || style==AllyStyle.DEFENSE && !breakStalemate(sim,frame)) {
             defendTeam(frame,ranged,rally,forward,live,sim);
             return;
         }
@@ -653,7 +832,7 @@ public final class AllyTactics {
     // Count the local group, never scattered scouts or workers on their way to an expansion.
     private boolean alliedPush(Point target) {
         int near=0;
-        for (Point ally:alliedColumn) if (ally.near(target,22) && ++near>=6) return true;
+        for (Point ally:alliedColumn) if (ally.near(target,containment==null ? 22 : 12) && ++near>=6) return true;
         return false;
     }
 
@@ -664,14 +843,14 @@ public final class AllyTactics {
         attacking=launched=false;
         majorPush=false;
         directive="auto";
-        nextSortie=frame+720;
+        nextSortie=frame+(containment==null ? 720 : 90*24);
     }
 
     private void defendTeam(int frame,boolean ranged,Point rally,boolean forward,LiveGame live,Game sim) {
         int n=army.size();
         boolean manual=directive.equals("attack");
         boolean staging=directive.equals("prepare");
-        boolean holding=escorting() || covering() || directive.equals("regroup") || staging || joint!=null || returning!=null;
+        boolean holding=raid!=null || councilDue(frame) || escorting() || covering() || directive.equals("regroup") || staging || joint!=null || returning!=null;
         if (joint==null && staging && !warned && n>=PUSH_SIZE && !underAttack() && alarm==null && distress==null) {
             pushCall="Ready with "+n+" fighters. Waiting for your go-ahead.";
             warned=true;
@@ -713,9 +892,18 @@ public final class AllyTactics {
         front=target!=null ? target.pos : sortie;
         attacking=front!=null && alarm==null;
         int supportLimit=advisor==null || !canAdvise() ? 8 : advisor.supportLimit();
+        // A scouting pass can reveal an entire production line. Only reinforce close allies,
+        // keep the same minimum reserve as a raid and avoid chaining full support waves.
+        if (containment!=null && !manual) {
+            var threat=containment.threat();
+            if (threat==null || threat.level().compareTo(AllyContainment.Level.SUPERIOR)<0)
+                supportLimit=Math.min(supportLimit,4);
+            supportLimit=Math.min(supportLimit,Math.max(0,n-12));
+        }
         int leave=attacking ? strikeSize(n,majorPush ? 24 : manual ? 12 : supportLimit) : 0;
         var orders=new LinkedHashMap<Mission,ArrayList<Fighter>>();
         var free=new ArrayList<>(army);
+        if (raid!=null) raidOrders(frame,free,orders);
         if (returning!=null) recall(frame,free,orders);
         if (covering()) {
             screen(live,frame,free);
@@ -871,6 +1059,18 @@ public final class AllyTactics {
         var relations = sim.getPlayerTable().requirePlayerRelations();
         var types = sim.requireGameData().getUnitTypes();
         int bit = 1 << center;
+        if (containment!=null) {
+            containment.begin(frame);
+            miners.clear();
+            for (int i=pool.getFirstOwnerIndex(PlayerTable.NEUTRAL_PLAYER_ID);i!=0;i=pool.getNextOwnerIndex(i)) {
+                Unit u=pool.getUnit(i);
+                var s=u.getSpriteOrNull();
+                if (s==null || (s.getFlags()&Sprite.FLAG_HIDDEN)!=0 || (s.getVisibilityFlags()&bit)==0
+                        || (sim.getMap().getTileFlagsAtPosition(s.getX(),s.getY())&bit)!=0) continue;
+                if (u.getUnitId()>=RESOURCE_MINERAL_FIELD && u.getUnitId()<=RESOURCE_MINERAL_FIELD_TYPE_3)
+                    containment.mineral(s.getX(),s.getY(),u.getResources());
+            }
+        }
         for (int p=0; p<PlayerTable.PLAYABLE_PLAYER_SLOTS; p++) {
             for (int i=pool.getFirstOwnerIndex(p); i!=0; i=pool.getNextOwnerIndex(i)) {
                 Unit u = pool.getUnit(i);
@@ -879,6 +1079,9 @@ public final class AllyTactics {
                 if (p != center && ((s.getVisibilityFlags() & bit) == 0
                         || ((u.getStatus() & AllyCounter.HIDDEN) != 0 && (u.getDetectionFlags() & bit) == 0))) continue;
                 if ((u.getStatus() & UnitStatusFlags.LOADED) != 0 || u.getPrimaryOrder() == ScrOrderIds.DIE) {
+                    if (containment!=null && u.getPrimaryOrder()==ScrOrderIds.DIE
+                            && p!=center && relations.getAlliance(center,p)==PlayerRelations.ENEMY)
+                        containment.fallen(p,pool.getHandle(i));
                     if (retreat!=null && retreat.guest(p))
                         retreat.sight.unavailable(pool.getHandle(i),u.getPrimaryOrder()==ScrOrderIds.DIE);
                     continue;
@@ -945,12 +1148,17 @@ public final class AllyTactics {
                     if (retreat!=null && retreat.sampling(frame)) retreat.sight.pursuer(pool.getHandle(i),pos.x,pos.y);
                     watch.fighter(pool.getHandle(i),p,type,pos.x,pos.y,air);
                     if (discuss) intel.fighter(p,type);
+                    if (containment!=null) containment.fighter(p,type,pool.getHandle(i),pos.x,pos.y);
                 }
                 if (expansion!=null && building && (type==PROTOSS_PHOTON_CANNON || type==ZERG_SUNKEN_COLONY
                         || type==TERRAN_BUNKER || type==TERRAN_MISSILE_TURRET || type==ZERG_SPORE_COLONY
                         || type==PROTOSS_NEXUS || type==TERRAN_COMMAND_CENTER || type==ZERG_HATCHERY || type==ZERG_LAIR
                         || type==ZERG_HIVE)) expansion.enemy(type,pos.x,pos.y);
-                if (listenForPosts && (building || worker) && !air && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0) {
+                if ((listenForPosts || containment!=null) && (building || worker) && !air && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0) {
+                    if (containment!=null) {
+                        containment.see(p,type,pool.getHandle(i),pos.x,pos.y);
+                        if (worker) miners.add(new Miner(p,pos,pool.getHandle(i)));
+                    }
                     if (discuss) intel.sighting(p,type,pool.getHandle(i),pos.x,pos.y,frame);
                     if (type==TERRAN_MISSILE_TURRET || type==PROTOSS_PHOTON_CANNON || type==ZERG_SPORE_COLONY)
                         recon.avoid(frame,pos.x,pos.y);
@@ -974,6 +1182,7 @@ public final class AllyTactics {
             counters.finish(frame);
             if (advisor!=null) advisor.scan(frame,alliedColumn.size());
         }
+        if (containment!=null) containment.finish((x,y)->(sim.getMap().getTileFlagsAtPosition(x,y)&bit)==0);
         if (discuss) intel.finish(frame,(x,y) -> (sim.getMap().getTileFlagsAtPosition(x,y)&bit)==0);
         buildings.values().removeIf(c -> c.frame < frame &&
                 ((sim.getMap().getTileFlagsAtPosition(c.pos.x,c.pos.y) & bit) == 0 || frame-c.frame > 6000));
@@ -1024,11 +1233,11 @@ public final class AllyTactics {
         for (var f:observers) expansion.own(f.handle,PROTOSS_OBSERVER,f.pos.x,f.pos.y);
         if (!escorting()) return;
         if (!directive.equals("auto")) expansion.recall(frame,"Orders changed.");
-        boolean raid=distress!=null || raiders.stream().anyMatch(e->
+        boolean homeRaid=distress!=null || raiders.stream().anyMatch(e->
                 nexuses.stream().anyMatch(n->n.near(e.pos,18)));
         Point home=starts[center];
         if (!nexuses.isEmpty()) home=Collections.min(nexuses,Comparator.comparingInt(starts[center]::distance));
-        expansion.update(live,sim,frame,home.x,home.y,raid,recon);
+        expansion.update(live,sim,frame,home.x,home.y,homeRaid,recon);
         if (!escorting()) return;
         for (var it=observers.iterator();it.hasNext();) {
             var eye=it.next();
@@ -1111,8 +1320,9 @@ public final class AllyTactics {
             } else if (i==0 && !detectionRequested && counters.threatenedBase()!=null) {
                 var base=counters.threatenedBase();
                 post=new Point(base.x(),base.y());
-            } else if (discuss && i>0 && i==observers.size()-1 && !detectionRequested && !counters.detection()
-                    && !attacking && alarm==null && !underAttack()) {
+            } else if ((discuss || containment!=null) && i>0 && i==observers.size()-1 && !detectionRequested
+                    && (!counters.detection() || containment!=null && i>=2 && counters.threatenedBase()==null)
+                    && !attacking && alarm==null && !underAttack() && !recentWarning(frame)) {
                 var eye=observers.get(i);
                 int[] next=recon.waypoint(frame,eye.handle,eye.pos.x,eye.pos.y);
                 post=new Point(next[0],next[1]);

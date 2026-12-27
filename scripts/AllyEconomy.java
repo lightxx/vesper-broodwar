@@ -35,8 +35,24 @@ public final class AllyEconomy {
     private boolean preparing;
     private AllyCounter counters;
 
+    private int airWindow, reserveWindow;
+
     // Keep the human priority separate so a new instruction takes effect even between scans.
-    void adapt(AllyTactics tactics) { if (style==AllyStyle.DEFENSE) counters=tactics.counters; }
+    void adapt(AllyTactics tactics) {
+        if (style!=AllyStyle.DEFENSE) return;
+        counters=tactics.counters;
+        // The extra Scouts take time to train. Prepare while the economy is growing.
+        var rival=tactics.containment()==null ? null : tactics.containment().threat();
+        if (rival!=null && rival.level()!=AllyContainment.Level.BALANCED) airWindow=frame+AllyIntel.MINUTE;
+        if (rival!=null && rival.level().compareTo(AllyContainment.Level.SUPERIOR)>=0)
+            reserveWindow=frame+3*AllyIntel.MINUTE;
+    }
+    // A third mining base gives us the income to prebuild some replacements.
+    // Wait for observed pressure from an expanding enemy and protect tech savings.
+    boolean fundReserve(int minerals) {
+        return frame<reserveWindow && ready[PROTOSS_NEXUS]>=3 && minerals>=1500;
+    }
+    boolean airRaid() { return frame<airWindow && focus().equals("auto") && !defending() && !detection() && !antiAir(); }
     boolean antiAir() {
         return focus().equals("antiair") || priority.equals("auto") && counters!=null && counters.antiAir();
     }

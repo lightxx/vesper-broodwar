@@ -2,7 +2,7 @@
 
 [Back to Vesper](../README.md) · [Headless tests](testing.md)
 
-The current build hosts LAN games, plays Protoss, supports natural-language requests, warns the team about raids, proposes counterattacks and generates an interactive replay review. All eight steps have headless checks. The remaining items cover end-to-end play with human teammates.
+The current build hosts LAN games, plays Protoss, supports natural-language requests, warns the team about raids, proposes counterattacks and generates an interactive replay review. All nine steps have headless checks. The remaining items cover end-to-end play with human teammates.
 
 ## 1. Understand minimap pings
 
@@ -77,3 +77,14 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 - [x] Use a separate worker for spontaneous remarks and check the game again before delivery.
 - [x] [Test an incoming raid](testing.md#situational-banter), a fresh attack after a base loss, stale jokes, launch calls and private conversations.
 - [ ] Play with two native clients. Verify private replies, urgent warning delivery and the tone and frequency of spontaneous remarks.
+
+## 9. Contain enemy expansion
+
+**Implemented and tested headlessly. Native-client playtest pending.**
+
+- [x] Estimate mining activity from team vision, including worker sightings, depleted fields, new production and reinforcements.
+- [x] [Raid a single exposed expansion](../README.md#economic-containment) with a fixed squad. Defend the team first and count actual returns.
+- [x] Track losses, income and pressure over time. Pause new raids during a setback and give the strategy adviser the current trend.
+- [x] Give critical threats priority for a joint proposal. Wait for the team to accept and coordinate the operation.
+- [x] [Compare both maps](testing.md#economic-containment) against the earlier defensive build on identical starts.
+- [ ] Verify the heads-up, recall request and return to normal play with two native clients. Check whether the time gained leaves both humans room to expand.
