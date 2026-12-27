@@ -26,6 +26,7 @@ public final class ReviewMatch {
     private String failure;
     private int interval;
     private MatchEvidence evidence;
+    private MatchDebrief debrief;
     private String skipped;
 
     private static String text(String raw) {
@@ -43,10 +44,10 @@ public final class ReviewMatch {
         out.append(template.formatted(args)).append('\n');
     }
 
-    private record Point(int f, int bases, int workers, int units, int buildings, int lost, int deadWorkers,
+    record Point(int f, int bases, int workers, int units, int buildings, int lost, int deadWorkers,
                          int deadBuildings, int minerals, int gas, int mined, int gatheredGas, int state) {}
 
-    private static final class Seat {
+    static final class Seat {
         final int slot, race, initialUnits, initialBuildings;
         final String name, label;
         final List<Point> timeline = new ArrayList<>();
@@ -161,6 +162,8 @@ public final class ReviewMatch {
                 players.add(seat);
             }
             if (players.isEmpty()) throw new IllegalArgumentException("No playable human or computer slots");
+            try { debrief=MatchDebrief.start(file,map,game,players); }
+            catch (RuntimeException ex) { System.err.println("Map trace unavailable. Keeping the standard review."); }
             int stalls = 0;
             while (frame < length) {
                 boolean progressed = rt.step(GameSpeed.FASTEST_DURATION);
@@ -170,10 +173,17 @@ public final class ReviewMatch {
                 if (next != frame+1) throw new IllegalStateException("Playback stopped or skipped a frame in " + rt.getPhase());
                 stalls = 0;
                 frame = next;
-                if (frame % STEP == 0 || frame == length) for (Seat s : players) {
-                    s.sample(game,frame,frame%interval == 0 || frame == length);
-                    if (evidence!=null) evidence.sample(game,s.slot,frame,s.last.state,s.second,
-                            s.last.deadWorkers,s.last.deadBuildings);
+                if (frame % STEP == 0 || frame == length) {
+                    for (Seat s : players) {
+                        s.sample(game,frame,frame%interval == 0 || frame == length);
+                        if (evidence!=null) evidence.sample(game,s.slot,frame,s.last.state,s.second,
+                                s.last.deadWorkers,s.last.deadBuildings);
+                    }
+                    if (debrief!=null) try { debrief.sample(game,frame); }
+                    catch (RuntimeException ex) {
+                        debrief=null;
+                        System.err.println("Map trace interrupted. Keeping the standard review.");
+                    }
                 }
             }
         }
@@ -278,6 +288,14 @@ public final class ReviewMatch {
         String stem=source.getFileName().toString().replaceFirst("(?i)\\.rep$","").replaceAll("[^A-Za-z0-9._-]+","-").replaceAll("-+","-");
         String stamp=LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS"));
         Path report=folder.resolve(stem.substring(0,Math.min(100,stem.length()))+"-"+stamp+".md");
+        if (run.debrief!=null) try {
+            Path page=report.resolveSibling(report.getFileName().toString().replaceFirst("[.]md$",".html"));
+            run.debrief.write(source,page,run.failure!=null);
+            run.out.insert(run.out.indexOf("\n")+1,"\n[Open the interactive debrief]("+page.getFileName()+")\n");
+            System.out.println("Interactive debrief "+page.toAbsolutePath());
+        } catch (Exception ex) {
+            System.err.println("Interactive debrief unavailable ("+ex.getClass().getSimpleName()+"). Keeping Markdown.");
+        }
         Files.writeString(report,run.out,StandardOpenOption.CREATE_NEW);
         System.out.println(report.toAbsolutePath());
         if (run.failure!=null) { System.err.println(run.failure); System.exit(1); }

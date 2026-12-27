@@ -2,7 +2,7 @@
 
 [Back to Vesper](../README.md) · [Headless tests](testing.md)
 
-The current build hosts LAN games, plays Protoss, supports natural-language requests, warns the team about raids, proposes counterattacks and generates a basic replay review. This plan tracks the next steps toward closer team coordination.
+The current build hosts LAN games, plays Protoss, supports natural-language requests, warns the team about raids, proposes counterattacks and generates an interactive replay review. This plan tracks the next steps toward closer team coordination.
 
 ## 1. Understand minimap pings
 
@@ -62,9 +62,12 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 
 ## 7. Debrief the match
 
-Expand the Markdown replay review with a timeline of attacks, economy changes, warnings and decisions. Link each observation to a replay moment and label tactical interpretations as hypotheses.
+**Implemented and tested headlessly.**
 
-**Test** a computer-only win and a loss. Check the underlying events and what was visible to each player at that point.
+- [x] [Build an interactive timeline](testing.md#review-a-match) with a map, recorded orders and pings, verified host signals, observed backup and economy changes.
+- [x] Compare Vesper’s sight with replay evidence. Select up to three turning points, link their evidence and label tactical alternatives as hypotheses.
+- [x] [Test incomplete saves and a headless defeat](testing.md#debrief-checks). Keep arrival times separate from calls for help and orders to move.
+- [ ] Compare the next two-client LAN game with the report to check warning delivery and timing from each seat.
 
 ## 8. Add situational banter
 

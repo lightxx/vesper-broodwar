@@ -18,7 +18,7 @@ With optional live chat, you can ping a crossing and ask **“Vesper, can you ke
 - **[Adapts to opponents](#counter-enemy-strategies).** She reacts to repeated Mutalisk sightings and detected cloaked attackers, tries to flank siege tanks and guards likely drop routes.
 - **[Covers a retreat](#cover-a-retreat).** She can spot a withdrawal or respond to a request. She positions a small ranged force beside the escape lane and recalls the survivors.
 - **Discusses a counterattack.** In defensive play with live chat, she can propose hitting a growing opponent based on scouted bases and forces. She pings the rally and checks each flank’s readiness. After a separate go-ahead she marks the target and calls timed departures.
-- **Reviews the game.** The host saves a replay when possible and runs an offline review with combat statistics, economic milestones and moments worth revisiting.
+- **[Reviews the game](docs/testing.md#review-a-match).** The host saves a replay when possible. Jump to a turning point on the battle map, compare what Vesper saw with the full replay and check whether help arrived before the first worker fell.
 
 The core runs headlessly through [SC4J](https://github.com/fogofwarlabs/sc4j) and [its SCR module](https://github.com/fogofwarlabs/sc4j-scr). Vesper occupies her own player slot. She needs no game window, screen capture, cursor control or model calls to play.
 
@@ -250,13 +250,14 @@ The latency-sensitive work runs locally in Java. Independent Python workers hand
 | Joint operations | [AllyOperation](scripts/AllyOperation.java), [AllyRoutes](scripts/AllyRoutes.java), [AllyMarch](scripts/AllyMarch.java) | Track readiness, estimate travel, stage the force and measure arrivals. |
 | Minimap | [AllyPings](scripts/AllyPings.java), [AllyLocations](scripts/AllyLocations.java), [AllyPosts](scripts/AllyPosts.java) | Match confirmed pings to senders, choose reachable posts and track detachments. |
 | Conversation | [AllyRadio](scripts/AllyRadio.java), [AllyMind](scripts/AllyMind.java), [Python worker](scripts/vesper-chat.py) | Route messages, constrain model output to supported decisions and recheck requests before acting. |
+| Debrief | [MatchDebrief](scripts/MatchDebrief.java), [DebriefTrace](scripts/DebriefTrace.java), [DebriefSignals](scripts/DebriefSignals.java), [Analysis](scripts/debrief.mjs), [Viewer](scripts/debrief.html) | Combine sampled positions, sightings, orders and losses in a self-contained HTML report. |
 | Evaluation | [AllyBenchmark](scripts/AllyBenchmark.java), [ReviewMatch](scripts/ReviewMatch.java), [AuditProduction](scripts/AuditProduction.java) | Run offline matchups, verify replays and inspect production and losses. |
 
 Vesper knows the terrain of these two maps. Her threat estimates use sightings and can go stale under fog of war. The model cannot select arbitrary coordinates or send game packets. Java resolves the target from a known site or confirmed ping, checks the sender and available units, and issues the orders. Model interpretation can still be wrong.
 
 ## What has been tested
 
-The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover, adaptive production, expansion escorts, strategy reviews and learned patrols. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The latest team interactions still need an end-to-end check on two native clients.
+The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover, adaptive production, expansion escorts, strategy reviews and learned patrols. A [separate replay check](docs/testing.md#debrief-checks) covers debriefs and incomplete recordings. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The latest team interactions still need an end-to-end check on two native clients.
 
 This is an experimental LAN project for two specific maps and a Protoss teammate. It has no Battle.net matchmaking support. StarCraft and Brood War are Blizzard titles. This independent project includes its own code and custom scenarios. You supply the game installation. SC4J and the map tools are separate upstream projects.
 

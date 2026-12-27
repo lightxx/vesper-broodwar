@@ -223,6 +223,42 @@ The host attempts to write a replay to `build/sc4j/matches/` and start the revie
 
 The Markdown review appears under `build/sc4j/reviews/`. Look for worker losses, supply blocks, idle resources and changes in army size. The selected loss windows identify moments to inspect. The numbers alone cannot explain a teammate’s intent.
 
+Open the **interactive debrief** linked at the top of the Markdown report in a recent browser. The HTML works offline. Vesper generates it after playback of a supported Fastest Top vs Bottom recording on The Glass Road or The Sunken Crown, with Vesper in the middle home seat. Other supported replays still get a Markdown review.
+
+1. Choose a numbered turning point. Use the timestamps beneath it to compare an order, a worker loss and the first observed backup. The review can pick up to three moments, with one suggested change to try at each. A short opening may have none.
+2. Switch from **Vesper’s view** to **Full replay** without moving the clock. The map uses Vesper’s sight, including shared vision and detection. Full replay adds unseen units and opponent scores. The timeline, event log and explanations always include hindsight.
+3. Drag the timeline or use the arrow keys to step five seconds. Press Space to play or pause. Hover over the map or click to pin local counts. Use the event filters and previous or next buttons to follow signals, fights or movement. The table and home economy chart follow the cursor.
+
+The HTML uses starting sectors instead of player names and omits chat. Treat both files as private. The Markdown can contain names and the interactive map describes the entire match. No model calls, history imports or live game commands are needed to create or open a debrief.
+
+### What the timestamps mean
+
+SC4J plays through the recorded commands at 42 ms per frame. The report samples positions and scores at frame zero, every 24 frames (about one second) and at the end. Between samples the map holds the previous position. The replay clock on a signal can therefore be ahead of the displayed snapshot. A fighter can enter and leave an area between samples. Starting terrain, resource footprints and possible starts remain visible for orientation. The map omits cargo, subunits and interceptors.
+
+- **Signals** include recorded allied pings and selected group attack-moves toward an allied main. A qualifying order requires a same-turn selection of 2–12 IDs. Repeated orders on a flank collapse into one entry until a 30-second gap. A unique local host log matching map, seed and replay path can add recognized warnings, help requests and plans. Missing, mismatched and ambiguous logs leave the replay measurements intact. An announcement cannot establish that an ally received the message.
+- **Backup** requires two of Vesper’s Zealots, Dragoons or Scouts observed within 18 tiles of the starting point. The review does not track those units back to a selection. The map inspector uses a 12-tile radius and positions rounded to tiles. A battle marker gives a nearby contact for orientation. Losses, kills and buildings destroyed cover the whole map.
+- **Turning points** favor sustained threats near allied bases, a coordinated push and heavy losses in roughly 30 seconds. The loss ranking weights lost workers and buildings twice. A second completed depot can also be a production Hatchery. The alternatives are rule-based hypotheses.
+- **Incomplete** covers unresolved results, departures, interrupted playback, unknown commands and reports that reach the 48 MB sample limit. The timeline excludes casualty bars and coaching after the first departure to avoid interpreting cleanup as combat. Replaying a recording locally cannot establish whether the original clients stayed in sync.
+
+### Debrief checks
+
+```sh
+./scripts/check-ally.sh --debrief-only
+```
+
+This separate test needs a recent Node.js release (22 or later) for the JavaScript assertions. Normal reviews need no Node installation. The check creates a disposable Crown match, a partial recording and a second save of the complete game. It runs the review and history checks in isolation. Synthetic command streams and host logs exercise pings, warnings, group orders, private text, ambiguous matches and malformed input. Additional cases check a gradually growing attack and a push with allied units present at the wrong base.
+
+In the complete fixture, both simulated guests stay idle. Vesper stops issuing orders after they are defeated, and the simulation continues until the computer team wins. This tests the review pipeline. It cannot measure team strength.
+
+| Replay frame | Fastest | Evidence at the southwest base |
+| --- | --- | --- |
+| 10,633 | 7:26 | A group attack-move targeted the area. |
+| 10,656 | 7:27 | Three of five enemy fighters nearby were visible to Vesper. |
+| 10,896 | 7:37 | The first worker loss appeared in the southwest player’s score. |
+| 10,920 | 7:38 | The first sample with at least two Vesper fighters nearby followed the loss. |
+
+The 2,400-frame partial save has no winner and no selected turning point. A duplicate save contributes no extra history rows. The public fixtures are generated locally from the game installation. No recorded player sessions are needed.
+
 ## Troubleshooting
 
 - **Compilation fails.** Check `javac -version` and the installer output. The bundled Java runs the controller. An external JDK compiles it.

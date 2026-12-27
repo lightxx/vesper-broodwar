@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Vesper · Match debrief</title>
+<style>
+:root{color-scheme:dark;--base:#0a1018;--card:#111b28;--rule:#283646;--ink:#f2f5fc;--dim:#a1b3c8;--teal:#5cdec9;--orange:#ff8974;--blue:#8ab9fb;--purple:#c3a9ff;--gold:#ffcb78;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1190px,94%);margin:0 auto 60px}
+button,input,select{font:inherit;cursor:pointer;color:inherit}
+button,select{background:transparent;border:1px solid var(--rule);border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px}
+button:hover,select:hover{background:#243448;border-color:#51667f}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{color:var(--teal);background:#173830;border-color:#327364}
+button:disabled{opacity:.4;cursor:default}
+h1,h2,h3,p{margin:0}
+svg{display:block;flex-shrink:0}
+small,.small{font-size:13px;color:var(--dim)}
+.brand,.eyebrow,.badge,.key{font:600 11px/1.4 var(--mono);letter-spacing:.105em;text-transform:uppercase}
+.flex,header,.heading,.bar,.legend,.filter{display:flex;align-items:center;gap:12px}
+header,.heading,.bar{justify-content:space-between}
+header{height:60px;border-bottom:1px solid var(--rule)}
+.brand{font-size:15px;letter-spacing:.145em}
+.brand span{border-left:1px solid #3c4656;padding-left:14px;color:var(--dim);font-size:11px}
+header a{color:var(--dim);font-size:13px;text-decoration:none}
+header a:hover{color:white}
+.heading{padding:21px 0 19px}
+h1{font-size:clamp(28px,3vw,40px);line-height:1.04;letter-spacing:-.045em;font-weight:650}
+h2{font-size:21px;letter-spacing:-.03em}
+.badge{color:var(--teal);background:#12352f;border-radius:20px;padding:5px 12px;letter-spacing:.06em}
+.badge.Defeat{color:var(--orange);background:#391f21}
+.badge.Incomplete,#partial{color:var(--gold);background:#332a1b}
+#partial{border:1px solid #674e28;padding:12px 17px;border-radius:9px;margin-bottom:12px}
+#meta{color:var(--dim);font:13px var(--mono);white-space:nowrap}
+.top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:15px;min-width:0;overflow:hidden}
+.bar{padding:13px 18px;gap:6px;flex-wrap:wrap}
+.fog{display:flex;background:#0b131e;border-radius:8px;padding:3px;gap:2px}
+.fog button{font-size:13px;font-weight:550;padding:6px 11px;border-color:transparent;border-radius:6px;color:var(--dim)}
+.fog button[aria-pressed=true]{background:#26384d;color:white}
+.map{display:flex;flex-direction:column;background:#101a27}
+.field{position:relative;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;flex:1;background-color:#080f17;background-image:linear-gradient(90deg,#42597918 1px,transparent 1px),linear-gradient(#42597918 1px,transparent 1px);background-size:22px 22px;overflow:hidden;border-block:1px solid var(--rule)}
+#map{display:block;width:min(100%,clamp(360px,48vh,550px));aspect-ratio:1;cursor:crosshair;outline:none}
+#scope{position:absolute;bottom:8px;left:9px;color:#c5d6ec;padding:3px 7px;background:#060c14da;border-radius:4px;font:11px var(--mono);pointer-events:none}
+#mapTip{position:absolute;max-width:235px;pointer-events:none;background:#050910eb;border:1px solid #476070;border-radius:7px;box-shadow:0 6px 20px #0006;color:#edf6ff;font-size:13px;padding:8px 11px}
+.legend{gap:14px;flex-wrap:wrap;font-size:12px;color:#c4cfdf;padding:12px 18px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c)}
+#sight{color:var(--dim);font:11px var(--mono);margin-left:auto}
+.story{padding:20px 24px;display:flex;flex-direction:column;justify-content:space-between;gap:15px}
+.turnlabel{color:var(--purple)}
+#turns{display:flex;gap:6px}
+#turns button{font:600 12px var(--mono);border-radius:7px;padding:7px 10px}
+#turns button[aria-pressed=true]{background:#342c49;border-color:#8167a8;color:#dbc9ff}
+#headline{font-size:clamp(24px,2.4vw,32px);line-height:1.12;letter-spacing:-.04em;margin:4px 0 1px}
+#return{color:var(--purple);font:600 13px var(--mono);padding:4px 0;border:none;gap:9px}
+#return:hover{background:transparent;text-decoration:underline}
+.copy{display:grid;gap:15px}
+.copy p{color:#d6e0ef;font-size:15px;line-height:1.42;margin-top:3px}
+.view{color:var(--teal)}
+.after{color:var(--blue)}
+.idea{border-left:2px solid var(--gold);padding-left:14px}
+.idea .eyebrow{color:var(--gold)}
+#links{display:flex;flex-wrap:wrap;gap:6px}
+#links button{font-size:12px;padding:7px 9px;border-radius:6px}
+time{font-family:var(--mono);color:#e2d3ff}
+.seek{margin:16px 0 21px;padding:16px 20px 13px}
+.playbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#play{background:var(--teal);color:#0a2222;border:0;width:36px;height:36px;border-radius:50%;padding:0}
+#play:hover{background:#96f4e3}
+#speed{font:12px var(--mono);padding:7px 4px;color:#d4deed}
+#now{font:600 20px var(--mono);margin-left:5px}
+#duration,#frame{font:13px var(--mono);color:var(--dim)}
+#frame{border-left:1px solid var(--rule);margin-left:5px;padding-left:12px}
+#hint{margin-left:auto;font-size:13px;color:var(--dim)}
+.shuttle{padding:6px}
+#track{position:relative;height:87px;margin:10px 6px 0}
+#rail{width:100%;height:100%;display:block}
+#slider{position:absolute;inset:0 -7px 0;width:calc(100% + 14px);height:100%;margin:0;appearance:none;background:transparent;cursor:ew-resize}
+#slider::-webkit-slider-thumb{appearance:none;width:14px;height:87px;background:transparent}
+#slider::-moz-range-thumb{width:14px;height:87px;opacity:0}
+#slider::-moz-range-track{background:transparent}
+#markers button{position:absolute;transform:translateX(-50%);top:1px;z-index:1;width:22px;height:19px;padding:0;border:1px solid #8271ae;color:#e3d3ff;background:#302744;font:11px var(--mono);border-radius:5px}
+#markers button[aria-pressed=true]{background:#d5baff;color:#171126;border-color:#d5baff}
+#markers button:hover{border-color:white}
+.railfoot{display:flex;gap:15px;align-items:center;flex-wrap:wrap;margin:7px 0 0;color:var(--dim);font-size:12px}
+.railfoot i{margin-right:5px;border-radius:2px}
+#cue{color:#cadaee;margin-left:auto;max-width:100%}
+.lower{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:16px;align-items:start}
+.lower .card{padding:18px 20px}
+.lower p{font-size:13px;color:var(--dim);margin-top:5px}
+.list{overflow-x:auto;margin:15px 0}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+th,td{text-align:right;border-top:1px solid var(--rule);padding:10px 6px}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+td:first-child{font-weight:550}td:first-child small{margin-left:6px;font-weight:400}
+th{font-size:12px;font-weight:500;color:var(--dim)}
+#graph{width:100%;display:block;height:140px;margin-top:12px}
+.filter{flex-wrap:wrap;gap:5px;margin:12px 0 8px}
+.filter button{padding:5px 9px;font-size:12px}
+#log{max-height:380px;overflow:auto;scrollbar-color:#41526a transparent}
+#log button{padding:11px 5px;width:100%;justify-content:start;align-items:start;text-align:left;border:0;border-top:1px solid var(--rule);border-radius:0;font-size:13px;gap:11px}
+#log button[aria-current=true]{background:#203148}
+#log time{font-size:12px;color:var(--dim);margin-top:1px}
+#log .dot{flex:0 0 auto;margin-top:5px}
+details{margin-top:16px;color:var(--dim);line-height:1.5;font-size:14px;padding:12px 2px}
+summary{cursor:pointer;color:#d0daea}
+details p{max-width:95ch;margin:10px 0}
+[hidden]{display:none!important}
+
+@media(max-width:980px){.top{grid-template-columns:1fr 1.08fr}.story{padding:16px}.copy p{font-size:14px}.lower{grid-template-columns:1fr}#hint{display:none}.legend{gap:8px}#links button{padding:6px}.story{gap:10px}.bar{padding:10px 12px}}
+@media(max-width:760px){.top{display:contents}main{display:flex;flex-direction:column;width:94%;gap:12px}header,.heading,.map,.story,.seek,.lower,details,#partial{order:1}
+header{height:49px}.heading{padding:4px 0 7px;flex-wrap:wrap;gap:9px}.map{order:2}.seek{order:3;margin:0;padding:12px}.story{order:4;gap:15px;padding:18px}.lower,details{order:5}
+#map{width:min(100%,480px)}.bar{padding:10px}#frame{display:none}#meta{font-size:12px}.legend{padding:10px}.badge{font-size:10px}.brand span{display:none}#sight{margin-left:0}
+#cue{width:100%;margin:0;min-height:2.9em}.heading .flex{flex-wrap:wrap}#turns button{padding:7px 8px}#speed{margin-left:auto}#track{height:79px}.railfoot{gap:6px 10px}.lower .card{padding:14px}.flex{gap:8px}
+.fog button{padding:6px 8px}.playbar{gap:5px}#now{font-size:17px}.bar h2{font-size:17px}.shuttle{padding:4px}#duration{font-size:12px}#partial{margin:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand flex"><svg width="29" height="26" viewBox="0 0 34 31" aria-hidden="true"><path fill="#5cdec9" d="M0 1l14 7 3 19L0 1z"/><path fill="#c3a9ff" d="M34 1L20 8l-3 19L34 1z"/><path fill="#fff" d="M17 0l2 4-2 4-2-4z"/></svg>Vesper <span>Match debrief</span></div>
+<div class="flex"><a href="#stats">Economy</a><a href="#events">Event log</a><a href="#method" id="learn">Method</a></div>
+</header>
+<div class="heading"><div class="flex"><h1 id="title">Match review</h1><span id="result" class="badge"></span></div><div id="meta"></div></div>
+<div id="partial" hidden></div>
+<div class="top">
+<section class="card map">
+  <div class="bar"><h2>Battle map</h2><div class="fog" role="group" aria-label="Map visibility"><button id="sightMode" aria-pressed="true">Vesper’s view</button><button id="allMode" aria-pressed="false">Full replay</button></div></div>
+  <div class="field"><canvas id="map" width="1024" height="1024" aria-label="Unit and structure locations on a terrain diagram. Select a location for nearby counts."></canvas><div id="scope"></div><div id="mapTip" hidden></div></div>
+  <div class="legend"><span><i class="dot" style="--c:var(--teal)"></i>Vesper</span><span><i class="dot" style="--c:var(--blue)"></i>Allies</span><span><i class="dot" style="--c:var(--orange)"></i>Enemy</span><span id="sight"></span></div>
+</section>
+<section class="card story" aria-label="Turning points">
+  <div class="flex" style="justify-content:space-between"><div class="eyebrow turnlabel" id="counter"></div><div id="turns" role="group" aria-label="Choose a turning point"></div></div>
+  <div><button id="return"></button><h2 id="headline"></h2></div>
+  <div class="copy">
+    <div><div class="eyebrow view">What we could see</div><p id="seen"></p></div>
+    <div><div class="eyebrow after">What the replay shows</div><p id="replay"></p></div>
+    <div class="idea"><div class="eyebrow">Next game · hypothesis</div><p id="idea"></p></div>
+  </div>
+  <div id="links"></div>
+</section>
+</div>
+<section class="card seek" aria-label="Match timeline">
+  <div class="playbar">
+    <button class="shuttle" id="back" title="Previous event" aria-label="Previous event"><svg width="17" height="17" viewBox="0 0 20 20"><path d="M5 4v12m11 0-8-6 8-6z" stroke="currentColor" fill="none" stroke-width="1.7"/></svg></button>
+    <button id="play" aria-label="Play timeline"></button>
+    <button class="shuttle" id="next" title="Next event" aria-label="Next event"><svg width="17" height="17" viewBox="0 0 20 20"><path d="M15 4v12M4 16l8-6-8-6z" stroke="currentColor" fill="none" stroke-width="1.7"/></svg></button>
+    <strong id="now"></strong><span id="duration"></span><span id="frame"></span>
+    <select id="speed" aria-label="Playback speed"><option>1×</option><option>4×</option><option selected>12×</option><option>30×</option></select>
+    <span id="hint">Drag to seek · Space to play · ← → 5s</span>
+  </div>
+  <div id="track"><canvas id="rail" aria-hidden="true"></canvas><input id="slider" type="range" min="0" value="0" aria-label="Replay frame"><div id="markers"></div></div>
+  <div class="railfoot">
+    <span><i class="dot" style="--c:var(--teal)"></i>Home losses</span>
+    <span><i class="dot" style="--c:var(--orange)"></i>Away losses</span>
+    <span><i class="dot" style="--c:var(--gold)"></i>Signals</span>
+    <span id="cue"></span>
+  </div>
+</section>
+<div class="lower">
+  <section class="card" id="stats">
+    <h2>Economy at <span id="statTime"></span></h2>
+    <p>Completed workers and depots, resources in the bank and cumulative losses.</p>
+    <div class="list"><table><thead><tr><th>Seat</th><th>Workers</th><th>Bases</th><th>Min.</th><th>Gas</th><th>Lost*</th></tr></thead><tbody id="seats"></tbody></table></div>
+    <small>* Units lost, including workers. Both armies appear in Full replay.</small>
+    <div class="bar" style="padding:18px 0 0"><h2>Home team</h2><select id="metric" aria-label="Economy chart"><option value="0">Worker count</option><option value="4">Minerals gathered</option><option value="5">Gas gathered</option><option value="7">Workers lost</option><option value="8">Buildings lost</option></select></div>
+    <canvas id="graph" aria-label="Economy for each home player over time"></canvas><div id="lines" class="legend" style="padding:6px 0"></div>
+  </section>
+  <section class="card" id="events">
+    <h2>Event log</h2><p id="source"></p>
+    <div class="filter" role="group" aria-label="Filter events" id="filters"></div><div id="log"></div>
+  </section>
+</div>
+<details id="method"><summary>How to read this debrief</summary>
+<p>SC4J replayed the recorded commands offline at 42 milliseconds per frame. The map shows the last sample at or before the cursor, normally every 24 frames. Hover over the map for local counts or click to pin them. Combat, arrivals and economy can change between samples. Command and signal timestamps use recorded frames. There is no independent live checksum here.</p>
+<p>The visibility switch changes the map and score table. Vesper’s view uses her own and shared sight, including detection. Full replay adds unseen units and opposing economies. Both show the starting terrain, resource footprints and possible starts for orientation. Dots represent mobile fighters, smaller marks workers and support units, squares structures and diamonds depots. Cargo, subunits and interceptors are omitted. Numbers count units. They do not measure fighting strength.</p>
+<p>The narrative, event log and loss chart always include hindsight. A signal establishes an announcement or an order. Backup requires at least two of Vesper’s Zealots, Dragoons or Scouts observed within 18 tiles of a starting point. The map inspector uses a smaller 12-tile radius and rounded positions. They may be different units from the ones ordered. A marker on an exchange shows a nearby contact from a sampled frame. Losses and kills cover the whole map. The review excludes losses after the first player leaves from the chart and turning points.</p>
+<p>Turning points favor sustained contact near an allied main, a coordinated push, or heavy losses in a roughly 30-second window. For the loss ranking, workers and buildings count twice. The timeline groups unit and building losses into short exchanges and the two bars share one scale. A completed extra Hatchery also counts as a depot. Suggested alternatives are hypotheses. No score event establishes the cause of a loss.</p>
+</details>
+<noscript>Enable local JavaScript for the interactive map, or open the companion Markdown review.</noscript>
+</main>
+<!--MATCH-->
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const data=JSON.parse($('data').textContent);
+const m=debrief(data);
+const {clock,frame,at,players,host,byId,us,them,last,moments,events}=m;
+const limit=Math.max(1,last);
+const palette={ally:'#8ab9fb',other:'#c3a9ff',host:'#5cdec9',away:'#ff8974',signal:'#ffcb78'};
+const seatColor=p=>p===host?palette.host:p.home?palette.ally:palette.away;
+const graphColor=p=>p===host?palette.host:p===us.filter(x=>x!==host)[1]?palette.other:palette.ally;
+const paint={battle:palette.away,economy:palette.host,order:palette.signal,warning:palette.signal,ping:palette.signal,movement:palette.ally,exit:'#b9bdc7'};
+let current=0,index=0,snapshot=-1,all=false,pulse=null,playing=false,previous=0;
+let army=[], shown=[], selected=null;
+function node(tag,text,parent) {
+  const item=document.createElement(tag);
+  if(text!==null) item.textContent=text;
+  if(parent) parent.append(item);
+  return item;
+}
+function button(parent,title,action) {
+  const b=node('button',title,parent);
+  b.onclick=action;
+  return b;
+}
+function dot(parent,color) {
+  const mark=node('i',null,parent);
+  mark.className='dot'; mark.style.setProperty('--c',color);
+}
+function pad(n){return String(n).padStart(2,'0')}
+function active(btn,flag) {btn.setAttribute('aria-pressed',String(!!flag))}
+function sizeCanvas(canvas) {
+  const r=canvas.getBoundingClientRect(),d=Math.max(1,window.devicePixelRatio||1);
+  canvas.width=Math.round(r.width*d); canvas.height=Math.round(r.height*d);
+  const c=canvas.getContext('2d'); c.scale(d,d);
+  return [c,r.width,r.height];
+}
+$('title').textContent=m.map;
+document.title=m.map+' · '+m.result+' · Vesper';
+$('result').textContent=m.result; $('result').classList.add(m.result);
+$('meta').textContent=us.length+' vs '+them.length+'  /  Fastest  /  '+clock(last);
+$('duration').textContent='/ '+clock(last);
+$('slider').max=last;
+$('source').textContent=data.matched?'Replay and matched host log. Click an event to seek.':
+  'Replay only. No verified host log for chat warnings.';
+if(m.result==='Incomplete') {
+  $('partial').hidden=false;
+  $('partial').textContent=(data.capped?'Map trace reached its size limit. ':players.some(p=>p.exit>=0)?'A player left. Later losses can include cleanup. ':'')+
+    'Incomplete record. Showing '+last.toLocaleString('en-US')+' of '+data.length.toLocaleString('en-US')+' frames. No confirmed team result.';
+}
+$('learn').onclick=()=>$('method').open=true;
+
+// Build the terrain once from tile flags. All styling and symbols are drawn locally.
+const map=$('map'), ctx=map.getContext('2d');
+const terrain=document.createElement('canvas');
+terrain.width=terrain.height=1024;
+{
+  const c=terrain.getContext('2d'), codes=atob(data.terrain);
+  const colors=['#101e2c','#223649','#304653','#415963','#586b71','#6991b1','#549681','#344d55'];
+  for(let i=0;i<65536;i++) {
+    const x=(i%256)*4,y=(i>>8)*4,k=codes.charCodeAt(i);
+    c.fillStyle=colors[k];c.fillRect(x,y,4,4);
+    if(k===5||k===6) continue;
+    if(k>1 && (codes.charCodeAt(i-1)<2||codes.charCodeAt(i-256)<2)){
+      c.fillStyle='#7798a2';c.fillRect(x,y,4,3);
+    } else if(k>1 && (codes.charCodeAt(i+1)<2||codes.charCodeAt(i+256)<2)){
+      c.fillStyle='#1b2b35';c.fillRect(x,y,4,4);
+    } else if((x*17+y*43)%37<8){
+      c.fillStyle='#8cd5fa08';c.fillRect(x,y,4,4);
+    }
+  }
+  c.strokeStyle='#c8e8ff19'; c.lineWidth=1.5;
+  for(let i=0;i<=1024;i+=128) {
+    c.beginPath();c.moveTo(i,0);c.lineTo(i,1024);c.moveTo(0,i);c.lineTo(1024,i);c.stroke();
+  }
+}
+function ring(c,x,y,r,color) {
+  c.fillStyle=color+'16';c.strokeStyle=color;c.lineWidth=2.8;
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.setLineDash([10,8]);c.stroke();c.setLineDash([]);
+  c.strokeStyle='#fff7d5';c.lineWidth=4;
+  for(let k=0;k<4;k++){
+    const a=k*Math.PI/2;
+    c.beginPath();c.moveTo(x+(r-11)*Math.cos(a),y+(r-11)*Math.sin(a));c.lineTo(x+(r+12)*Math.cos(a),y+(r+12)*Math.sin(a));c.stroke();
+  }
+}
+function drawMap() {
+  ctx.drawImage(terrain,0,0);
+  let count=0;
+  shown=army.filter(u=>all||u.seen);
+  for(const p of players) {
+    const x=p.start[0]*4+2,y=p.start[1]*4+2;
+    ctx.strokeStyle=seatColor(p)+'75';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,72,0,7);ctx.stroke();
+  }
+  for(const u of shown) {
+    const x=u.x*4+2,y=u.y*4+2,p=byId[u.id], k=u.kind;
+    if(!p) continue;
+    const c=seatColor(p);
+    if((k===1||k===2)&&!p.home) count++;
+    ctx.fillStyle=c;ctx.strokeStyle='#09131d';ctx.lineWidth=1.6;
+    if(k===4){
+      ctx.beginPath();ctx.moveTo(x,y-13);ctx.lineTo(x+13,y);ctx.lineTo(x,y+13);ctx.lineTo(x-13,y);ctx.closePath();
+      ctx.fill();ctx.stroke();ctx.fillStyle='#151e2f';ctx.fillRect(x-4,y-4,8,8);
+    }else if(k>=5) {
+      ctx.globalAlpha=k===6 ? 0.45 : 0.9;
+      ctx.fillRect(x-5,y-5,10,10);ctx.strokeRect(x-5,y-5,10,10);
+      if(k===7){ctx.fillStyle='#112029';ctx.fillRect(x-2,y-2,4,4)}
+      ctx.globalAlpha=1;
+    }else if(k===0||k===3) {
+      ctx.fillStyle=c+'b0';ctx.fillRect(x-2.7,y-2.7,5.4,5.4);
+    }else {
+      ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.stroke();
+      if(k===2){ctx.fillStyle='#fbfdff';ctx.fillRect(x-2,y-2,4,4)}
+    }
+  }
+  for (const p of players) {
+    const name=p===host?'V':p.side;
+    const x=Math.min(976,Math.max(48,p.start[0]*4+2)),y=p.start[1]*4+(p.start[1]<38?67:-62);
+    ctx.font='bold 26px ui-monospace, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#07121cf2';ctx.fillRect(x-29,y-17,58,34);
+    ctx.fillStyle=seatColor(p);ctx.fillText(name,x,y);
+  }
+  if(pulse) ring(ctx,pulse[0]*4+2,pulse[1]*4+2,58,'#ffda7c');
+  if(selected) ring(ctx,selected[0]*4+2,selected[1]*4+2,48,'#ffffff');
+  $('sight').textContent=count+' enemy fighter'+(count===1?'':'s')+' '+(all?'total':'in sight');
+  $('scope').textContent=pulse?'MARK  '+pulse.join(' / '):'256 × 256  ·  N ↑';
+}
+function mapPoint(e) {
+  const r=map.getBoundingClientRect();
+  return [Math.floor((e.clientX-r.left)*256/r.width),Math.floor((e.clientY-r.top)*256/r.height)];
+}
+function inspect(x,y) {
+  const near=shown.filter(u=>(u.x-x)**2+(u.y-y)**2<=144);
+  const n=near.filter(u=>u.kind===1||u.kind===2);
+  const friend=n.filter(u=>byId[u.id].home).length;
+  const tip=$('mapTip'), r=map.getBoundingClientRect(),box=map.parentElement.getBoundingClientRect();
+  tip.hidden=false;
+  tip.textContent='Tile '+x+', '+y+' · Within 12 tiles · '+friend+' friendly and '+(n.length-friend)+' enemy fighters · '+
+    near.filter(u=>u.kind>=4).length+' structures';
+  tip.style.left=Math.max(3,Math.min(box.width-tip.offsetWidth-5,r.left-box.left+x*r.width/256+12))+'px';
+  tip.style.top=Math.max(3,Math.min(box.height-tip.offsetHeight-5,r.top-box.top+y*r.height/256+12))+'px';
+}
+map.onpointermove=e=>{if(!selected && e.pointerType==='mouse') inspect(...mapPoint(e))};
+map.onpointerleave=()=>{if(!selected)$('mapTip').hidden=true};
+map.onclick=e=>{
+  selected=selected?null:mapPoint(e);
+  drawMap();if(selected)inspect(...selected);else $('mapTip').hidden=true;
+};
+function view(full) {
+  all=full;
+  active($('allMode'),all);active($('sightMode'),!all);
+  snapshot=-1;render(current);
+}
+$('allMode').onclick=()=>view(true);$('sightMode').onclick=()=>view(false);
+
+function choose(k) {
+  index=k;
+  const item=moments[k];
+  $('links').replaceChildren();
+  $('counter').textContent=item?'Turning point '+pad(k+1)+' / '+pad(moments.length):'Match overview';
+  if(!item) {
+    $('return').hidden=true;
+    $('headline').textContent='Too little evidence to call a turning point';
+    $('seen').textContent='Use the timeline to inspect the available opening and visible contacts.';
+    $('replay').textContent='This recording covers '+clock(last)+'. Missing events and a quiet opening cannot establish a winner.';
+    $('idea').textContent='Check the next complete replay before drawing a conclusion about this opening.';
+    return;
+  }
+  $('return').textContent=clock(item.f)+'  /  '+item.topic+'  ↗';
+  $('return').onclick=()=>jump(item.f,item.point);
+  $('headline').textContent=item.title;
+  for(const field of ['seen','replay','idea']) $(field).textContent=item[field];
+  for(const [f,name] of item.links) {
+    const b=button($('links'),name,()=>{
+      const event=events.find(e=>e.f===f && (name==='Together'?e.kind==='movement':
+        ['Heads-up','Move-out','Order'].includes(name) && e.kind==='order'));
+      jump(f,item.point||event?.point||null,event);
+    });
+    b.dataset.f=f;
+    node('time',clock(f),b);
+  }
+  for(const id of ['turns','markers']) [...$(id).children].forEach((b,j)=>active(b,k===j));
+}
+function select(k){choose(k);jump(moments[k].f,moments[k].point)}
+moments.forEach((item,k)=>{
+  for (const id of ['turns','markers']) {
+    const b=button($(id),String(k+1),()=>select(k));
+    b.title=clock(item.f)+' · '+item.title;
+    b.setAttribute('aria-label',b.title);
+    if(id==='markers')b.style.left='clamp(10px,'+(item.f/limit*100)+'%,calc(100% - 10px))';
+  }
+});
+function bars(c,w,h) {
+  const buckets=Math.max(2,Math.floor(w/4)),values=Array.from({length:buckets},()=>[0,0]);
+  let peak=1;
+  for(let j=0;j<m.rows.length;j++){
+    const v=values[Math.min(buckets-1,Math.floor(frame(j)/limit*buckets))];
+    for(let i=0;i<2;i++){v[i]+=m.impact[j][i];peak=Math.max(peak,v[i])}
+  }
+  const pos=h*.52;
+  c.strokeStyle='#435469';c.lineWidth=1;c.beginPath();c.moveTo(0,pos);c.lineTo(w,pos);c.stroke();
+  const n=w>700?8:4;
+  for(let i=0;i<=n;i++) {
+    const x=i*w/n;
+    c.beginPath();c.moveTo(x,pos-4);c.lineTo(x,pos+4);c.stroke();
+    c.textAlign=i===0?'left':i===n?'right':'center';c.font='11px ui-monospace,monospace';c.fillStyle='#a1b3c8';
+    c.fillText(clock(limit*i/n),x,h-2);
+  }
+  for(let j=0;j<buckets;j++) for(let i=0;i<2;i++) {
+    const v=values[j][i]; if(!v) continue;
+    c.fillStyle=i?palette.away:palette.host;
+    c.fillRect(j*w/buckets,pos,w/buckets-1,(i?1:-1)*Math.max(2,Math.sqrt(v/peak)*(h*.27)));
+  }
+  c.fillStyle=palette.signal;
+  for (const e of events) if(['order','ping','warning'].includes(e.kind)) {
+    const x=e.f/limit*w;c.beginPath();c.moveTo(x-4,pos-15);c.lineTo(x+4,pos-15);c.lineTo(x,pos-9);c.fill();
+  }
+  const cursor=current/limit*w;
+  c.fillStyle='#f3f8ff';c.fillRect(Math.min(w-2,cursor),20,1.8,h-35);
+}
+function graph(c,w,h) {
+  const k=Number($('metric').value);
+  let peak=1;
+  for(const r of m.rows)for(const p of us)peak=Math.max(peak,r[p.col][k]);
+  for(let i=0;i<=2;i++){
+    const y=12+i*(h-30)/2;c.strokeStyle='#303c4d';c.lineWidth=1;c.beginPath();c.moveTo(43,y);c.lineTo(w-3,y);c.stroke();
+    c.fillStyle='#99abc1';c.font='11px ui-monospace,monospace';c.textAlign='right';c.fillText(String(Math.round(peak*(2-i)/2)),38,y+3);
+  }
+  const x=f=>43+f/limit*(w-48);
+  for(const p of us) {
+    c.beginPath();c.strokeStyle=graphColor(p);c.lineWidth=1.9;
+    for(const r of m.rows)c.lineTo(x(r[0]),12+(1-r[p.col][k]/peak)*(h-30));
+    c.stroke();
+  }
+  c.fillStyle='#fff';c.fillRect(x(current),7,1.5,h-20);
+}
+function canvasPlots(){
+  bars(...sizeCanvas($('rail')));graph(...sizeCanvas($('graph')));
+}
+function table() {
+  const el=$('seats');el.replaceChildren();$('statTime').textContent=clock(frame(snapshot));
+  for (const p of (all?[...us,...them]:us)){
+    const row=node('tr',null,el),first=node('td',p.name,row);
+    const v=m.score(snapshot,p);
+    first.style.color=seatColor(p);
+    node('small',p.race,first);
+    for(const k of [0,1,2,3,6])node('td',v[k].toLocaleString('en-US'),row);
+  }
+  $('lines').replaceChildren();
+  for(const p of us) {
+    const line=node('span',null,$('lines'));dot(line,graphColor(p));
+    line.append(p.name+' '+m.score(snapshot,p)[Number($('metric').value)].toLocaleString('en-US'));
+  }
+}
+$('metric').onchange=()=>{table();graph(...sizeCanvas($('graph')))};
+const categories={'All':null,'Fights':['battle'],'Signals':['order','warning','ping'],'Movement':['movement'],'Economy':['economy']};
+let group=[],list=[];
+function filterEvents(name) {
+  chosenEvent=null;
+  for(const b of $('filters').children)active(b,b.textContent===name);
+  group=events.filter(e=>!categories[name]||categories[name].includes(e.kind));
+  list=[];$('log').replaceChildren();
+  for(const e of group) {
+    const b=button($('log'),null,()=>seek(e.f,e));
+    node('time',clock(e.f),b);dot(b,paint[e.kind]);node('span',e.text,b);list.push(b);
+    b.title='Frame '+e.f+(e.point?' · Tile '+e.point.join(', '):'');
+  }
+  if(!list.length)node('p',name==='Signals'?'No verified signals in this recording.':'No entries in this filter.', $('log'));
+  highlight();
+}
+for(const cat of Object.keys(categories))button($('filters'),cat,()=>filterEvents(cat));
+let lastLog=null, chosenEvent=null;
+function highlight(){
+  const idx=chosenEvent && group.includes(chosenEvent)?group.indexOf(chosenEvent):group.findLastIndex(e=>e.f<=current);
+  const row=list[idx];
+  if(lastLog!==row) {
+    lastLog?.removeAttribute('aria-current');
+    if(row) {
+      row.setAttribute('aria-current','true');
+      const log=$('log');
+      log.scrollTop+=row.getBoundingClientRect().top-log.getBoundingClientRect().top-54;
+    }
+    lastLog=row;
+  }
+  $('next').disabled=!adjacent(1);$('back').disabled=!adjacent(-1);
+  const cue=chosenEvent||group[idx];
+  $('cue').textContent=cue && current-cue.f<=90?cue.text:'';
+}
+function render(f) {
+  current=Math.max(0,Math.min(last,Math.round(f)));
+  const i=at(current);
+  $('slider').value=current;
+  $('slider').setAttribute('aria-valuetext',clock(current));
+  $('frame').textContent='Frame '+current.toLocaleString('en-US');
+  $('now').textContent=clock(current);
+  if(i!==snapshot){
+    snapshot=i;army=m.units(i);drawMap();table();
+    if(selected)inspect(...selected);else $('mapTip').hidden=true;
+  }
+  for(const b of $('links').children) active(b,current===Number(b.dataset.f));
+  canvasPlots();highlight();
+}
+function jump(f,point=null,event=null) {
+  pause();chosenEvent=event;pulse=point;selected=null;snapshot=-1;render(f);
+}
+function seek(f,event) {
+  const k=Math.max(0,moments.findLastIndex(e=>e.f<=f));
+  if(k!==index) choose(k);
+  jump(f,event?event.point:moments.find(e=>e.f===f)?.point||group.find(e=>e.f===f&&e.point)?.point||null,event);
+}
+function adjacent(n) {
+  const j=chosenEvent?group.indexOf(chosenEvent):-1;
+  if(j>=0) return group[j+n];
+  return n<0?group.findLast(e=>e.f<current):group.find(e=>e.f>current);
+}
+function step(n) {
+  const e=adjacent(n);
+  if(e)seek(e.f,e);
+}
+$('back').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('slider').oninput=e=>seek(Number(e.target.value));
+function pause(){
+  playing=false;
+  $('play').setAttribute('aria-label','Play timeline');
+  $('play').innerHTML='<svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 3l11 7-11 7z" fill="currentColor"/></svg>';
+  cancelAnimationFrame(previous);
+}
+function toggle(){
+  if(playing || !last){pause();return}
+  if(current>=last)seek(0);
+  playing=true;chosenEvent=null;
+  $('play').setAttribute('aria-label','Pause timeline');
+  $('play').innerHTML='<svg width="18" height="18" viewBox="0 0 20 20"><path d="M4 3h4v14H4zm8 0h4v14h-4z" fill="currentColor"/></svg>';
+  let prev=performance.now(),fraction=current;
+  function tick(t){
+    if(!playing)return;
+    if(t-prev>=50){
+      fraction+=Math.min(250,t-prev)*parseInt($('speed').value,10)/42;prev=t;
+      const k=moments.findLastIndex(e=>e.f<=fraction);
+      if(k>=0 && k!==index)choose(k);
+      pulse=k>=0&&fraction-moments[k].f<240?moments[k].point:null;
+      render(fraction);
+    }
+    if(current===last)pause();else previous=requestAnimationFrame(tick);
+  }
+  previous=requestAnimationFrame(tick);
+}
+$('play').onclick=toggle;
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||e.target.matches('select,input,summary') || (e.target.closest('button')&&e.code==='Space'))return;
+  if(e.code==='Space'){e.preventDefault();toggle()}
+  else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(current+(e.key==='ArrowRight'?119:-119))}
+  else if(e.key==='Escape'){selected=null;$('mapTip').hidden=true;drawMap()}
+});
+window.addEventListener('resize',()=>{canvasPlots();if(selected)inspect(...selected)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+filterEvents('All');choose(0);
+jump(moments[0]?.f??0,moments[0]?.point??null);
+$('play').disabled=last===0;
+</script>
+</body>
+</html>
