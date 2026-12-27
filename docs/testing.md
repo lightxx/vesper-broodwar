@@ -30,6 +30,34 @@ The capped matches both reached 18,000 frames with verified replays. The solver 
 
 The opening test uses a fixed initial seed of 2001 so its timing assertions are repeatable. This is a specific scenario. In alternate Crown openings, a raid diverted the first defender before the waypoint check (initial seed 314159), and both idle allies were eliminated before Dragoon range completed (1001). To investigate an alternate opening, set `JAVA_TOOL_OPTIONS=-Dvesper.fixtureSeed=314159` for the check command. A timing assertion can fail under that pressure.
 
+## Retreat cover
+
+Eight headless pursuit trials used the same forces on each map. Eight allied Marines ran across a narrow bridge while ten enemy Zerglings pursued them. Vesper had six Dragoons nearby and ten Zealots at home. The control kept the defensive controller running with just the rearguard disabled. The fixture placed units and issued the initial Marine and Zergling orders. Vesper selected and commanded her own units through the ordinary SC4J turn buffer.
+
+Each pair below shows **Marines reaching safety out of eight / Vesper fighters lost**. The second number counts losses across all 16 of Vesper’s fighters, including the trip home.
+
+| Map | No cover | Automatic | Early request | Request delayed 3 s |
+| --- | ---: | ---: | ---: | ---: |
+| The Glass Road, north bridge | 0 / 0 | 7 / 2 | 7 / 2 | 7 / 2 |
+| The Sunken Crown, northwest bridge | 2 / 0 | 4 / 1 | 8 / 2 | 7 / 2 |
+
+The early request entered the controller on frame 24. The delayed request arrived on frame 96, about three seconds later at Fastest. Both used synthetic decisions to isolate response timing. The automatic response began on frame 120 on The Glass Road and frame 168 on The Sunken Crown. In the Crown fixture, calling early saved four more Marines than waiting for automatic detection.
+
+All surviving Marines finished within seven tiles of shelter. The test also checked the surviving guards’ return to the home rally. Stopping at the all-clear would have missed casualties on the way back. Each trial ran for 1,920 frames, about 81 seconds at Fastest. These are repeatable scenarios, not a forecast of results against every army or a measurement of live chat latency.
+
+The terrain checks cover all 36 directions across the 18 bridges, ramps, an open route and blocked terrain. Other checks cover an ordinary rally, parallel enemy movement, loss of vision, an unrelated loss, a raid at home, a teammate trying to cancel someone else’s cover, private replies and stale decisions. The live chat check uses synthetic English and German messages with the configured model.
+
+Run the retreat suite from the checkout root.
+
+```sh
+./scripts/check-ally.sh --retreat-only
+./scripts/check-ally.sh --retreat-only --model-chat
+```
+
+The second command can use the host’s Codex account quota. In a host log, compare `COVER_START`, `COVER_END` and `OP_RETURN` to distinguish dispatch, withdrawal and actual return. The next LAN check should test a real retreat on each map, including a split army and two players asking for help at once.
+
+[Pursuit trials](../scripts/RetreatTrial.java) · [Terrain tests](../scripts/EscapeCheck.java) · [Sensor and radio tests](../scripts/RetreatCheck.java)
+
 ## Coordinated arrivals
 
 The controlled test moves two groups of three units toward the same friendly start in SC4J. First they leave together. Then the faster group waits for the estimated difference in travel time, rounded up to the next tactical scan. The test measures when two of the three units actually enter an eight-tile radius. It samples every frame for the comparison and separately checks the controller’s 24-frame arrival sampling.

@@ -15,7 +15,7 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
 
 /** Synthetic tactical fixtures only. Each scenario gets its own offline game. */
 final class SupportCheck {
-    private enum Scenario { RAID, ALLY_IN_BLAST, EARLY_PUSH, MAJOR_PUSH, NEED_EYES, COUNCIL }
+    private enum Scenario { RAID, ALLY_IN_BLAST, EARLY_PUSH, MAJOR_PUSH, NEED_EYES, COUNCIL, RETREAT, RETREAT_MODEL }
     private static boolean model;
 
     private static void run(AllyHost h, GameData data, Scenario scenario, CouncilCheck.Test trial) throws Exception {
@@ -36,6 +36,10 @@ final class SupportCheck {
             rt.start(0);
             if (rt.getFailure()!=null) throw rt.getFailure();
             live.attachReplaySession(rt.getSession());
+            if (scenario==Scenario.RETREAT || scenario==Scenario.RETREAT_MODEL) {
+                RetreatCheck.exercise(h,live,sim,scenario==Scenario.RETREAT_MODEL);
+                return;
+            }
             if (scenario==Scenario.COUNCIL) {
                 if (trial==CouncilCheck.Test.ORDER) RouteCheck.check(h,sim);
                 CouncilCheck.exercise(h,live,sim,trial);
@@ -143,8 +147,13 @@ final class SupportCheck {
     public static void main(String[] args) throws Exception {
         model=List.of(args).contains("--model-chat");
         CouncilCheck.intel();
+        RetreatCheck.sensor();
         try (var work=WorkService.create(WorkSettings.createDefault());
              var data=GameData.loadFrom(LocalLanGuest.INSTALL,work.getRoot().getCompute())) {
+            for (String key:List.of("crown","road")) run(new AllyHost(key,2),data,Scenario.RETREAT,null);
+            RetreatTrial.run(data);
+            if (model) run(new AllyHost("road",2),data,Scenario.RETREAT_MODEL,null);
+            if (List.of(args).contains("--retreat-only")) return;
             ArrivalCheck.run(data);
             WarningCheck.run(data,model);
             PingInputCheck.run(data);
@@ -152,7 +161,8 @@ final class SupportCheck {
             PingCheck.run(data,model);
             for (String key:List.of("crown","road")) {
                 var host=new AllyHost(key,2);
-                for (Scenario scenario:Scenario.values()) if (scenario!=Scenario.COUNCIL) run(host,data,scenario,null);
+                for (Scenario scenario:Scenario.values()) if (scenario!=Scenario.COUNCIL &&
+                        scenario!=Scenario.RETREAT && scenario!=Scenario.RETREAT_MODEL) run(host,data,scenario,null);
                 for (var test:CouncilCheck.Test.values()) {
                     if (test==CouncilCheck.Test.MODEL && (!model || !key.equals("road"))) continue;
                     run(new AllyHost(key,2),data,Scenario.COUNCIL,test);

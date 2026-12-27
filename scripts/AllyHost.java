@@ -41,6 +41,14 @@ public final class AllyHost implements LocalLanGuest.Controller {
         return tactics.situation()+", style="+style+", priority="+economy.priority()
                 +", defense emergency="+economy.defending();
     }
+    boolean covering() { return tactics.covering(); }
+    int coverVersion() { return tactics.coverVersion(); }
+    String coverStatus(boolean whisper,int net) { return tactics.coverStatus(whisper,net); }
+    String coverOrder(int slot,int frame,boolean whisper,boolean stop) {
+        String reply=tactics.coverOrder(slot,frame,whisper,stop);
+        economy.prepare(tactics.preparing());
+        return reply;
+    }
     boolean reserved() { return tactics.reserved(); }
     int launchTicket() { return tactics.launchTicket(); }
     String operationOrder(int slot,String action,int frame,int ticket) {
@@ -373,6 +381,8 @@ public final class AllyHost implements LocalLanGuest.Controller {
                     ReplayCommandCodecs.encode(ReplayCommandCodecs.MINIMAP_PING,mark));
             log("VESPER_OPERATION_PING frame="+f+" sent="+ping);
         }
+        if (radio!=null) for (var notice=tactics.coverNotice();notice!=null;notice=tactics.coverNotice())
+            radio.report(live,sim,notice);
         if (radio!=null) for (var notice=posts.poll();notice!=null;notice=posts.poll())
             radio.report(live,sim,notice);
         return true;

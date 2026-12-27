@@ -28,8 +28,10 @@ PING_TASKS = {
     "guard_ping_with_ground_troops": "post",
     "recall_my_detachment": "release",
 }
+RETREAT_TASKS = ("screen", "unscreen")
+DETACHMENT_ACTIONS = (*PING_TASKS.values(), *RETREAT_TASKS)
 ACTIONS = {
-    "guard": ["keep", "first", "second", "home", *PING_TASKS],
+    "guard": ["keep", "first", "second", "home", *PING_TASKS, *RETREAT_TASKS],
     "focus": ["keep", "auto", "air", "research", "detection"],
     "maneuver": ["keep", "auto", "prepare", "ready", "delay", "attack", "regroup"],
 }
@@ -86,6 +88,22 @@ In team or private chat:
   If there are fewer than 5 Zealots + Dragoons + Scouts or danger, acknowledge the
   order but say what you're waiting for. Never say you're moving out before you are.
 - auto restores autonomous behavior for the requested fields. A full reset uses home/auto/auto.
+
+Protecting a retreat in team or private chat with style=DEFENSE:
+- guard=screen when the sender needs help getting THEIR army out, e.g. "Cover us
+  while we pull back", "Die verfolgen meine Panzer, halt sie uns vom Leib!".
+  Buy the withdrawing force time by holding a safe spot. No ping is needed.
+  A nearby bridge or ping doesn't turn this into a stationary guard request.
+- guard=unscreen when the sender calls off THEIR retreat cover or says their
+  force is safely through. Use the current retreat cover field and latest.flank.
+  If latest.flank does not match the covered flank, keep every field and explain
+  that only the covered player can call it off. A safety question changes nothing.
+- For either action keep focus and maneuver. The host chooses the site and reports
+  availability. Never claim troops have moved or that a route is safe.
+- "Cover me" by itself still means flank defense. An order for VESPER to pull
+  back means regroup. Enemy retreats, routine movement, hypothetical plans and
+  mere reports of losses don't request cover. In FULL mode keep all fields for
+  retreat cover requests and explain the limitation.
 
 Negotiating a counterattack:
 - Read counterplan from current status only, even when the offer isn't in recent chat.
@@ -169,10 +187,15 @@ def infer(message, directory):
         phase = re.search(r"\bcounterplan=([a-z]+)\b", message["status"])
         if not phase or phase[1] not in ("offered", "staging"):
             raise ValueError("No open operation")
-    if decision["guard"] in PING_TASKS and (
+    if decision["guard"] in RETREAT_TASKS and (
+        message["channel"] not in ("private", "team") or "style=DEFENSE" not in message["status"]
+        or "style=FULL" in message["status"]
+    ):
+        raise ValueError("Retreat cover unavailable")
+    if (decision["guard"] in PING_TASKS or decision["guard"] in RETREAT_TASKS) and (
         decision["focus"] != "keep" or decision["maneuver"] != "keep"
     ):
-        raise ValueError("Mixed location and global orders")
+        raise ValueError("Mixed detachment and global orders")
     quote = decision["launch_quote"]
     if decision["maneuver"] == "attack":
         if not quote.strip() or quote != message["latest"]["text"]:
@@ -181,6 +204,11 @@ def infer(message, directory):
         raise ValueError("Unexpected launch request")
     if not re.fullmatch(PRINTABLE, decision["reply"]) or not decision["reply"].strip():
         raise ValueError("Invalid chat line")
+    if decision["guard"] == "unscreen":
+        # Check the snapshot too. A new assignment could begin during inference.
+        owner = re.search(r"\bretreat cover=(first|second|none)\b", message["status"])
+        if not owner or owner[1] != message["latest"]["flank"]:
+            return ["keep", "keep", "keep"], "Only the covered player can call that off."
     reply = decision["reply"].strip().replace(";", ",")
     actions = [decision[key] for key in ACTIONS]
     actions[0] = PING_TASKS.get(actions[0], actions[0])
@@ -211,7 +239,7 @@ def main():
                 # The game checks assignments, readiness and launches after inference.
                 # Don't remember speculative acknowledgements as facts.
                 turn = dict(latest)
-                if actions[0] not in ("watch", "post", "release") and actions[2] not in ("ready", "delay", "attack"):
+                if actions[0] not in DETACHMENT_ACTIONS and actions[2] not in ("ready", "delay", "attack"):
                     turn["vesper"] = reply
                 history[key] = turns[-2:] + [(now, turn)]
                 response = " ".join(["decide", request_id, *actions, reply])

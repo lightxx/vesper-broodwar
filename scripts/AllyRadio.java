@@ -11,12 +11,13 @@ import static org.fogofwarlabs.sc4j.scr.content.ScrUnitIds.*;
 
 /** One match, one operator. Game messages travel through SC4J's chat channel, separate from turns. */
 final class AllyRadio {
-    private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, AllyPings.Mark mark) {}
+    private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, int coverVersion, AllyPings.Mark mark) {}
     private record Decision(String guard, String focus, String maneuver) {}
     private record Reply(int id, String line, Decision plan) {}
     private final Map<Integer,Request> requests = new LinkedHashMap<>();
     private final ArrayBlockingQueue<Reply> replies = new ArrayBlockingQueue<>(16);
     final AllyPings pings=new AllyPings();
+    private final int[] lastCoverDecision=new int[8];
     private final int[] lastReadiness=new int[8];
     private final int[] lastPostDecision=new int[8];
     private final ScrGameChat chat;
@@ -34,13 +35,17 @@ final class AllyRadio {
     boolean decision(String line) {
         String[] parts=line.split(" ",6);
         if (parts.length!=6 || !parts[0].equals("decide") || !parts[1].matches("[1-9][0-9]{0,7}")
-                || !Set.of("keep","first","second","home","watch","post","release").contains(parts[2])
+                || !Set.of("keep","first","second","home","watch","post","release","screen","unscreen").contains(parts[2])
                 || !Set.of("keep","auto","air","research","detection").contains(parts[3])
                 || !Set.of("keep","auto","attack","regroup","prepare","ready","delay").contains(parts[4])
                 || !clean(parts[5]) || parts[5].getBytes(StandardCharsets.UTF_8).length>78) return false;
         // A location request cannot also trigger a global attack or production change.
-        if (AllyPosts.action(parts[2]) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
+        if ((AllyPosts.action(parts[2]) || coverAction(parts[2])) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
         return replies.offer(new Reply(Integer.parseInt(parts[1]),parts[5],new Decision(parts[2],parts[3],parts[4])));
+    }
+
+    private static boolean coverAction(String action) {
+        return action.equals("screen") || action.equals("unscreen");
     }
 
     private void event(String line) {
@@ -203,13 +208,13 @@ final class AllyRadio {
             if (requests.size()>=16) continue;
             int id=++serial;
             var mark=pings.recent(net,frame);
-            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),mark));
+            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),host.coverVersion(),mark));
             String name=slots.get(slot).getName();
             if (!clean(name)) name="ally";
             String channel=privateLine?"private":"team", flank=slot==first?"first":"second";
             // Only the speaker's own assignment can be referred to as "my guard".
             String state="frame="+frame+" "+status(sim,me)+" "+host.teamState()
-                    +host.posts.context(mark,net,privateLine,frame);
+                    +", "+host.coverStatus(privateLine,net)+host.posts.context(mark,net,privateLine,frame);
             if (mind!=null) {
                 String a=slots.get(first).getName(), b=slots.get(second).getName();
                 if (clean(a)) state+=" first="+a;
@@ -235,7 +240,18 @@ final class AllyRadio {
                     event("VESPER_EXPIRED "+reply.id+" proposal");
                     continue;
                 }
-                if (AllyPosts.action(p.guard)) {
+                if (coverAction(p.guard)) {
+                    // The sender can ask only for their own column. A late all-clear
+                    // must not recall a replacement detachment, even for the same ally.
+                    if (reply.id<=lastCoverDecision[q.sender]) continue;
+                    lastCoverDecision[q.sender]=reply.id;
+                    if (frame-q.frame>12*24 || q.coverVersion!=host.coverVersion())
+                        response="The situation changed. Please ask again if you still need cover.";
+                    else response=host.coverOrder(live.findSlot(q.sender),frame,q.whisper,p.guard.equals("unscreen"));
+                } else if ((p.maneuver.equals("attack") || p.maneuver.equals("prepare")) &&
+                        (host.covering() || q.coverVersion!=host.coverVersion())) {
+                    response="Hold the attack. Let's confirm again after the withdrawal.";
+                } else if (AllyPosts.action(p.guard)) {
                     // The model supplies intent only. Coordinates come from this sender's
                     // confirmed turn at request time, never from chat or generated text.
                     response=handlePost(host,sim,q,reply.id,p.guard);

@@ -24,9 +24,12 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 
 ## 3. Cover a retreat
 
-Recognize pursuit during a withdrawal or accept a direct request. Hold a safe crossing with a limited force, keep the escape lane open and withdraw when the team gets through.
+**Implemented and tested headlessly. Native-client playtest pending.**
 
-**Measure** allied survivors, Vesper’s losses and delays to defenders at home. Include a harmless rally to check for false alarms.
+- [x] Recognize a withdrawal using recent losses, movement toward safety and visible pursuit. Accept an early request through [live chat](../README.md#cover-a-retreat).
+- [x] Hold a position beside the escape lane with a limited force. Recall the guards after passage or if another raid threatens home.
+- [x] Compare [allied survivors and Vesper’s losses](testing.md#retreat-cover) and test ordinary rallies, stale messages and cancellation.
+- [ ] Try a split army and two simultaneous requests on native LAN clients.
 
 ## 4. Adapt to enemy strategies
 

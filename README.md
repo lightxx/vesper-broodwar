@@ -12,6 +12,7 @@ With optional live chat, you can ping a crossing and ask **“Vesper, can you ke
 
 - **Builds and expands.** She trains Probes, takes gas, establishes a second mineral line and fields Zealots and Dragoons. Her defensive build develops Observers, High Templars with Psionic Storm and Scouts. A raid can interrupt research spending.
 - **Looks out for the team.** When a visible group closes on a friendly base, she can alert allies and ping the threatened location. She calls for help when units from multiple opponents converge on her economy.
+- **[Covers a retreat](#cover-a-retreat).** She can spot a withdrawal or respond to a request. She positions a small ranged force beside the escape lane and recalls the survivors.
 - **Discusses a counterattack.** In defensive play with live chat, she can propose hitting a growing opponent based on scouted bases and forces. She pings the rally and checks each flank’s readiness. After a separate go-ahead she marks the target and calls timed departures.
 - **Reviews the game.** The host saves a replay when possible and runs an offline review with combat statistics, economic milestones and moments worth revisiting.
 
@@ -75,6 +76,26 @@ In a match on Mac, press **Control+Return** and check for **To Allies**. Mention
 
 In the lobby, mention her before choosing a race to allow time for a reply. Lobby conversations are public and cannot issue match orders. In a match, Vesper sends replies to allied humans or privately to the whispering player. Your own message still goes to the channel you selected.
 
+### Cover a retreat
+
+In **Defense** mode, Vesper can spot a human teammate pulling back even with live chat off. She looks for recent losses near a fight, at least two ground fighters moving toward a friendly depot and at least two visible enemies following them. A quiet rally or a single scout heading home should leave the reserve in place.
+
+With **live chat** on, ask for help early. Mention Vesper in allied chat or whisper directly. No ping or special wording is required.
+
+> “Vesper, my Marines are falling back across the bridge. Can you buy us some time?”
+>
+> “Sending 6 to cover your retreat at N bridge.”
+>
+> “We're through, Vesper. Bring them home.”
+
+An explicit request can get help moving before anyone dies. Keep moving your own units toward safety. Vesper looks for a reachable spot beside the escape lane, usually on the friendly bank of a bridge or at a ramp. She sends three to six nearby Dragoons or Scouts to hold there and sets aside at least eight fighters for defense. She may call off a push to do it. If you mean your base needs protection, a simple “Vesper, cover me” still asks for flank defense.
+
+Vesper handles one retreat at a time. She reports when her guards are in place and recalls them after the visible column passes, if she loses sight of it or if the position gets too dangerous. A raid on her own base also brings them home. Only the covered player can call off the screen through chat. Continue a whispered request by whisper. Other teammates can still see the units.
+
+Vesper estimates which group you mean from shared sight and recent movement. Split armies, fog and crowded crossings can cause mistakes. A clear route is never guaranteed.
+
+[Compare the eight pursuit trials](docs/testing.md#retreat-cover)
+
 ### Coordinate a counterattack
 
 In **To Allies**, mention Vesper in each message. A whisper works without her name. Use your own phrasing in English or German. The model interprets what you mean. Combat, timing and checks on who actually spoke run locally.
@@ -117,6 +138,7 @@ The latency-sensitive work runs locally in Java. A separate Python worker interp
 | LAN and starts | [AllyHost](scripts/AllyHost.java), [AllyStarts](scripts/AllyStarts.java), [LocalLanGuest](scripts/LocalLanGuest.java) | Host and synchronize the game. Search normal lobby seeds for neighboring starts. |
 | Production | [AllyEconomy](scripts/AllyEconomy.java), [AllyBuild](scripts/AllyBuild.java) | Spend resources, place buildings, train units and schedule research. |
 | Defense and scouting | [AllyTactics](scripts/AllyTactics.java), [AllyWatch](scripts/AllyWatch.java), [AllyRecon](scripts/AllyRecon.java), [AllyIntel](scripts/AllyIntel.java) | Track visible threats, remember sightings and decide how to split forces. |
+| Retreat cover | [AllyWithdrawal](scripts/AllyWithdrawal.java), [AllyEscape](scripts/AllyEscape.java), [AllyRetreat](scripts/AllyRetreat.java) | Recognize pursuit, find a clear route and track the guards and the withdrawing column. |
 | Joint operations | [AllyOperation](scripts/AllyOperation.java), [AllyRoutes](scripts/AllyRoutes.java), [AllyMarch](scripts/AllyMarch.java) | Track readiness, estimate travel, stage the force and measure arrivals. |
 | Minimap | [AllyPings](scripts/AllyPings.java), [AllyLocations](scripts/AllyLocations.java), [AllyPosts](scripts/AllyPosts.java) | Match confirmed pings to senders, choose reachable posts and track detachments. |
 | Conversation | [AllyRadio](scripts/AllyRadio.java), [AllyMind](scripts/AllyMind.java), [Python worker](scripts/vesper-chat.py) | Route messages, constrain model output to supported decisions and recheck requests before acting. |

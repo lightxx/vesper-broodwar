@@ -5,10 +5,14 @@ cd "$(dirname "$0")/../build/sc4j"
 root=SC4J-0.3.0
 cp_lib="$root/runtime/lib/*:$root/mods/scr.jar"
 mkdir -p check-classes
-javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d check-classes ../../scripts/{LocalLanGuest,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyTactics,AllyHost,AllyRadio,AllyMind,AllyChat,AllyBenchmark,AllyMatches,CheckAlly,SupportCheck,ArrivalCheck,RouteCheck,CouncilCheck,WarningCheck,CheckWaves,PingInputCheck,PingMapCheck,PingCheck}.java
+javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d check-classes ../../scripts/{LocalLanGuest,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyTactics,AllyHost,AllyRadio,AllyMind,AllyChat,AllyBenchmark,AllyMatches,CheckAlly,SupportCheck,RetreatCheck,RetreatTrial,EscapeCheck,ArrivalCheck,RouteCheck,CouncilCheck,WarningCheck,CheckWaves,PingInputCheck,PingMapCheck,PingCheck}.java
 run_check() {
     "$root/java/bin/java" -Djava.awt.headless=true "-Dvesper.maps=$PWD/../../maps" -XX:ActiveProcessorCount=2 -Xmx768m -cp "check-classes:$cp_lib" "$@"
 }
+if [[ ${1:-} == --retreat-only ]]; then
+    run_check SupportCheck "$@"
+    exit
+fi
 if [[ ${1:-} == --warnings ]]; then
     shift
     files=()
