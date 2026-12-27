@@ -2,7 +2,7 @@
 
 [Back to Vesper](../README.md) · [Headless tests](testing.md)
 
-The current build hosts LAN games, plays Protoss, supports natural-language requests, warns the team about raids, proposes counterattacks and generates an interactive replay review. This plan tracks the next steps toward closer team coordination.
+The current build hosts LAN games, plays Protoss, supports natural-language requests, warns the team about raids, proposes counterattacks and generates an interactive replay review. All eight steps have headless checks. The remaining items cover end-to-end play with human teammates.
 
 ## 1. Understand minimap pings
 
@@ -71,6 +71,9 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 
 ## 8. Add situational banter
 
-Allow optional, infrequent comments during quiet stretches. Give tactical warnings priority and let the team silence banter.
+**Implemented and tested headlessly. Native-client playtest pending.**
 
-**Test** an incoming raid during a conversation. The alert should go out immediately and stale remarks should be dropped.
+- [x] [Enable optional English and German banter](../README.md#optional-banter) with a dry sense of humor, friendly teasing and per-player quiet requests.
+- [x] Use a separate worker for spontaneous remarks and check the game again before delivery.
+- [x] [Test an incoming raid](testing.md#situational-banter), a fresh attack after a base loss, stale jokes, launch calls and private conversations.
+- [ ] Play with two native clients. Verify private replies, urgent warning delivery and the tone and frequency of spontaneous remarks.

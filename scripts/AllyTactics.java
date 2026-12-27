@@ -99,6 +99,17 @@ public final class AllyTactics {
     private String detourReport;
     AllyAdvisor advisor;
 
+    boolean scanned(int frame) { return frame==nextScan-24; }
+
+    boolean calm(int frame,AllyBanter banter) {
+        return !underAttack() && !recentWarning(frame) && alarm==null && pressure==0 && !called
+                && joint==null && sortie==null && !attacking && !reserved() && !posts.active()
+                && directive.equals("auto") && !breakingStalemate && breakAt==0 && !launched
+                && army.stream().noneMatch(AllyTactics::engaged)
+                && raiders.stream().noneMatch(r->banter.nearLoss(r.pos.x,r.pos.y,frame)
+                        || homes.stream().anyMatch(p->p.near(r.pos,24)));
+    }
+
     boolean canAdvise() {
         return style==AllyStyle.DEFENSE && directive.equals("auto") && flank==0 && joint==null
                 && !reserved() && !posts.active() && !underAttack() && alarm==null && distress==null

@@ -14,6 +14,7 @@ final class AllyPings {
     private final Mark[] alternative=new Mark[8];
     private int cursor;
     private long serial;
+    long sequence() { return serial; }
 
     Mark recent(int net,int frame) {
         if (net<0 || net>=latest.length) return null;

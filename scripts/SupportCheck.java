@@ -189,6 +189,14 @@ final class SupportCheck {
         RetreatCheck.sensor();
         try (var work=WorkService.create(WorkSettings.createDefault());
              var data=GameData.loadFrom(LocalLanGuest.INSTALL,work.getRoot().getCompute())) {
+            if (java.util.Arrays.stream(args).noneMatch(a->a.endsWith("-only") && !a.equals("--banter-only"))) {
+                BanterCheck.run(data);
+                if (model) {
+                    VoiceCheck.run(data);
+                    BanterCheck.liveSetback(data);
+                }
+                if (List.of(args).contains("--banter-only")) return;
+            }
             if (!List.of(args).contains("--retreat-only") && !List.of(args).contains("--counter-only")) {
                 if (!List.of(args).contains("--expansion-only")) {
                     HistoryCheck.run(data,model);

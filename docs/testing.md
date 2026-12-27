@@ -30,6 +30,27 @@ The capped matches both reached 18,000 frames with verified replays. The solver 
 
 The opening test uses a fixed initial seed of 2001 so its timing assertions are repeatable. This is a specific scenario. In alternate Crown openings, a raid diverted the first defender before the waypoint check (initial seed 314159), and both idle allies were eliminated before Dragoon range completed (1001). To investigate an alternate opening, set `JAVA_TOOL_OPTIONS=-Dvesper.fixtureSeed=314159` for the check command. A timing assertion can fail under that pressure.
 
+## Situational banter
+
+Run the first command for local tests on both maps. The second also sends synthetic messages and a simulated game event to the configured model. It uses account quota. Neither command opens a lobby.
+
+```sh
+./scripts/check-ally.sh --banter-only
+./scripts/check-ally.sh --banter-only --model-chat
+```
+
+| Situation | Expected result |
+| --- | --- |
+| A quip is ready at frame 23. Four visible Mutalisks threaten the northwest ally at frame 24. | The host holds the quip until the scan, sends the warning to both allies and submits the native ping at the threatened depot on frame 24. The quip never appears. |
+| A reply arrives after the warning. | It stays canceled even after the attackers leave. A separate test checks expiration in a quiet game. |
+| A help request, launch decision or new danger coincides with a social reply. | The tactical message wins. A quiet request takes effect even when the acknowledgment is suppressed. |
+| An English whisper follows German team chat. | A Dragoon milestone still uses German and the team’s tone. The event request includes no chat, names or coordinates. |
+| A completed allied Command Center is destroyed. | The host requires shared vision, a missing previously visible depot and an increased death count. A loss becomes eligible after roughly 30 quiet seconds and expires at 75 seconds. Enemies near the lost site, a fresh raid, missing evidence or a request for quiet suppress the joke. |
+| Players independently ask for quiet. | A late response or the other player’s request to resume cannot override an outstanding preference. |
+| A player jokes while requesting detection. | The priority changes before the next scan. A calm team gets the confirmation and punchline. A same-scan raid gets the warning and ping first, then a short confirmation. Quiet mode and stale replies also lose the punchline. A purely social decision carrying tactical changes is rejected. |
+
+The opt-in model checks exercise German self-deprecation, private quiet and resume requests, an English detection request and a team remark after a simulated base loss. Exact phrasing varies. The test chat transport verifies recipients and packets. Delivery and timing on two native clients still need a LAN playtest.
+
 ## Learning and patrols
 
 ```sh

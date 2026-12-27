@@ -15,6 +15,11 @@ echo "Vesper defends and develops Protoss tech. Mention Vesper naturally or whis
 echo "Live chat uses your signed-in Codex account for addressed messages, names and game status."
 read -r -p "Live conversation? [y/N] " chat
 case "${chat:-n}" in y|Y|yes|Yes) set -- --live-chat ;; n|N|no|No) set -- ;; *) echo "Choose y or n."; exit 2 ;; esac
+if [[ ${1:-} == --live-chat ]]; then
+    echo "Vesper can trade jokes and make up to four extra Codex calls for game events."
+    read -r -p "Enable playful banter and friendly teasing? [y/N] " banter
+    case "${banter:-n}" in y|Y|yes|Yes) set -- "$@" --banter ;; n|N|no|No) ;; *) echo "Choose y or n."; exit 2 ;; esac
+fi
 echo "Optional strategy reviews send game counts to Codex about every two minutes and use account quota."
 read -r -p "Enable Codex strategy advice? [y/N] " advisor
 case "${advisor:-n}" in y|Y|yes|Yes) set -- "$@" --advisor ;; n|N|no|No) ;; *) echo "Choose y or n."; exit 2 ;; esac

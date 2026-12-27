@@ -170,9 +170,12 @@ Protecting a teammate's new expansion in DEFENSE:
   compass area, wgas/egas for the western/eastern double gas exchange.
   Example: "I'm taking the western minerals, can you cover me?" means expand_w.
   "Gib meinem WBF Geleitschutz zur Natural" means expand_natural.
-  Use expand_ping for their marked site without a named direction. When
-  unspecified, use expand_ping to let the host ask for a mark if needed.
-  Don't guess a direction from history, team, start or typed coordinates.
+  Choose a named SITE only if latest.text itself names that destination.
+  For builder cover at "this mine", "there", "die hier" or another implicit
+  site, always select expand_ping. The host resolves the confirmed ping or
+  asks for a mark if needed. Never convert the landmark near a ping, a team
+  label or a location from status into a compass order. Never guess a
+  direction from history, team, start or typed coordinates.
 - expand_cancel ends the speaker's own expansion escort when they abandon
   the build, release the escort or say their new base has its own defenses.
   A status question, speculation, an enemy expansion, or simply announcing
@@ -207,6 +210,104 @@ Don't describe movement as already happening unless the status says it is happen
 """
 
 
+VOICE = {
+    "voice": ["answer", "quip", "quiet", "resume"],
+    "language": ["en", "de"],
+    "tone": ["dry", "playful", "serious"],
+}
+PERSONALITY = {
+    **SCHEMA, "required": [*SCHEMA["required"], *VOICE],
+    "properties": {
+        **SCHEMA["properties"],
+        **{key: {"type": "string", "enum": values} for key, values in VOICE.items()},
+    },
+}
+SHORT_LINE = r"^[A-Za-z0-9][A-Za-z0-9 .,!?'-]{0,76}[.!?]$"
+ASIDE = {
+    "type": "object", "additionalProperties": False, "required": ["reply"],
+    # Leave room to finish the sentence. Omit an overlong line instead of forcing
+    # a constrained decoder to squeeze punctuation into the last chat byte.
+    "properties": {"reply": {"type": "string", "pattern": SHORT_LINE.replace("{0,76}", "{0,126}")}},
+}
+EVENTS = {
+    "STORM": "I just finished researching Psionic Storm.",
+    "OBSERVER": "I just finished my first Observer.",
+    "NEXUS": "I now have two completed Nexuses.",
+    "SCOUT": "I just finished my first Scout aircraft.",
+    "PYLONS": "I just reached eight completed Pylons.",
+    "DRAGOON": "I just finished my first Dragoon.",
+    "LOST_NEXUS": "A human teammate recently lost a Nexus.",
+    "LOST_COMMAND": "A human teammate recently lost a Command Center.",
+    "LOST_HATCHERY": "A human teammate recently lost a Zerg base.",
+}
+
+CHARACTER = """You are Vesper, the team's Protoss player in Brood War.
+You're a loyal, dry-witted teammate with an absurdly high opinion of your own
+logistics. A little competitive, fond of your Probes, resigned to Dragoon
+pathfinding. A dignified understatement after a ridiculous event is your specialty.
+Find one specific detail and let the punchline land. Vary it. No catchphrases.
+Teammates can take a friendly roast, even about losing a base. Tease the play,
+a game mechanic or yourself. Never attack the person or claim someone is at fault.
+No invented game events, names, orders, warnings, promises or coordinates in jokes.
+Aim for 5 to 9 words, under 55 characters. Use only ASCII letters, digits, spaces, apostrophes, hyphens,
+commas and sentence punctuation. Start with a letter. End with . ! or ?
+For German use idiomatic informal German and ae, oe, ue, ss. No prefixes.
+"""
+
+SOCIAL = CHARACTER + """
+Use language de for a German speaker and en for English. For a very short
+follow-up use the recent context. Tone describes the latest player message.
+Choose playful for laughter or teasing, serious for stress or concentration,
+dry otherwise. Use the speaker's language for your response.
+- voice answer is the default. For every tactical request, observation,
+  question about play or urgent call, use answer and the normal game fields.
+  A joking request for detection still needs detection. Real danger or
+  banter=quiet means plain, concise game talk only.
+- Special case for a playful production request in a quiet moment. If the
+  player jokes and asks to change production, set voice=answer, tone=playful,
+  focus as requested. With guard and maneuver both keep, the game writes the
+  factual confirmation for you. Put ONLY a witty little comeback in reply,
+  about the player's joke or your own units, 4 to 7 words under 48 characters.
+  No repeated acknowledgment. All other tactical replies stay literal.
+- voice quip only for a purely social joke, friendly roast, or playful invitation.
+  With quiet enabled the host drops quips, so keep honoring useful requests.
+- voice quiet for a clear request to stop joking, tone it down or stick to
+  game calls. voice resume for explicit permission to bring jokes back.
+  No preference change from a quote, laughter, an ordinary thanks, a question,
+  or a negative instruction like 'don't stop joking'. The host acknowledges
+  the setting itself. Changes apply in game only. In the lobby just chat.
+- Only answer may include game actions. All other voices require keep for
+  guard, focus and maneuver, and an empty launch_quote. Never infer an order
+  from teasing. In the lobby use answer or quip with all actions unchanged.
+"""
+
+def aside(body, directory):
+    event, language, tone = body.decode("ascii").split("\t")
+    if event not in EVENTS or language not in VOICE["language"] or tone not in VOICE["tone"]:
+        raise ValueError("Invalid event")
+    style = {
+        "dry": "A deadpan observation, as if all this were perfectly normal.",
+        "playful": "Go for a sharp, affectionate punchline. The team likes a roast.",
+        "serious": "A very understated, warm aside. No gloating.",
+    }[tone]
+    prompt = CHARACTER + "\nA quiet moment in allied chat. Write one fresh joke in " + (
+        "German" if language == "de" else "English"
+    ) + " about this event. " + EVENTS[event] + " " + style
+    if event.startswith("LOST_"):
+        prompt += (" Gently roast your teammate about the missing base. Address them directly."
+                   " Try a mock compliment for a real estate decision or an absurd new use"
+                   " for the space. No assumption about who destroyed it or why."
+                   " Skip the recap. Give just the punchline, 5 to 9 words.")
+    else:
+        prompt += " Joke about your own achievement. Do not invent a fight."
+    reply = complete(COMMAND, prompt, directory, ASIDE, 8)["reply"]
+    if not re.fullmatch(SHORT_LINE, reply) or re.search(
+        r"\b(a|an|the|your|my|to|is|at|with|for|und|oder|mein|dein|zum|zur|mit|auf)[.!?]$", reply, re.I
+    ):
+        raise ValueError("Invalid aside")
+    return reply
+
+
 def complete(command, prompt, directory, schema, timeout):
     """Run one isolated request. The schema is fixed for the lifetime of this worker."""
     result = subprocess.run(
@@ -226,9 +327,18 @@ def complete(command, prompt, directory, schema, timeout):
     return decision
 
 
-def infer(message, directory):
-    prompt = ROLE + "\n" + json.dumps(message, ensure_ascii=False)
-    decision = complete(COMMAND, prompt, directory, SCHEMA, 12)
+def infer(message, directory, personality=False):
+    prompt = ROLE + ("\n" + SOCIAL if personality else "") + "\n" + json.dumps(message, ensure_ascii=False)
+    decision = complete(COMMAND, prompt, directory, PERSONALITY if personality else SCHEMA, 12)
+    if personality:
+        if any(decision[key] not in choices for key, choices in VOICE.items()):
+            raise ValueError("Invalid voice")
+        if decision["voice"] != "answer" and any(decision[key] != "keep" for key in ACTIONS):
+            raise ValueError("Social line with orders")
+        if message["channel"] == "lobby" and decision["voice"] in ("quiet", "resume"):
+            raise ValueError("Lobby cannot set preferences")
+        if decision["voice"] == "quip" and not re.fullmatch(SHORT_LINE, decision["reply"]):
+            raise ValueError("Invalid joke")
     for key, choices in ACTIONS.items():
         if decision[key] not in choices or (message["channel"] == "lobby" and decision[key] != "keep"):
             raise ValueError("Invalid game action")
@@ -267,6 +377,8 @@ def infer(message, directory):
     reply = decision["reply"].strip().replace(";", ",")
     actions = [decision[key] for key in ACTIONS]
     actions[0] = PING_TASKS.get(actions[0], actions[0])
+    if personality:
+        reply = "@" + ".".join(decision[key] for key in VOICE) + " " + reply
     return actions, reply
 
 
@@ -316,9 +428,12 @@ def advise(body, directory):
 
 def main():
     strategy = sys.argv[1:] == ["--advisor"]
+    spontaneous = sys.argv[1:] == ["--aside"]
+    personality = sys.argv[1:] == ["--personality"]
+    schema = ADVICE if strategy else ASIDE if spontaneous else PERSONALITY if personality else SCHEMA
     history = {}
     with tempfile.TemporaryDirectory(prefix="vesper-") as directory:
-        (Path(directory) / "shape.json").write_text(json.dumps(ADVICE if strategy else SCHEMA), encoding="ascii")
+        (Path(directory) / "shape.json").write_text(json.dumps(schema), encoding="ascii")
         for raw in sys.stdin.buffer:
             request_id = "0"
             try:
@@ -326,6 +441,9 @@ def main():
                 if not sep or not re.fullmatch(rb"[0-9]{1,10}", token):
                     raise ValueError("Invalid id")
                 request_id = token.decode("ascii")
+                if spontaneous:
+                    print("decide " + request_id + " " + aside(body, directory), flush=True)
+                    continue
                 if strategy:
                     print("decide " + request_id + " " + advise(body, directory), flush=True)
                     continue
@@ -341,17 +459,20 @@ def main():
                 actions, reply = infer({
                     "channel": channel, "status": status, "recent": [e for _, e in turns],
                     "sender_ping": pin, "latest": latest,
-                }, directory)
+                }, directory, personality)
                 # The game checks assignments, readiness and launches after inference.
                 # Don't remember speculative acknowledgements as facts.
                 turn = dict(latest)
                 if actions[0] not in DETACHMENT_ACTIONS and actions[2] not in ("ready", "delay", "attack"):
-                    turn["vesper"] = reply
+                    if not personality:
+                        turn["vesper"] = reply
+                    elif reply.startswith("@answer.") and all(a == "keep" for a in actions):
+                        turn["vesper"] = reply.split(" ", 1)[1]
                 history[key] = turns[-2:] + [(now, turn)]
                 response = " ".join(["decide", request_id, *actions, reply])
             except Exception:
                 # Do not log player names, model output, chat text or CLI diagnostics.
-                print("Vesper " + ("advisor" if strategy else "chat") + " request unavailable", file=sys.stderr, flush=True)
+                print("Vesper " + ("advisor" if strategy else "aside" if spontaneous else "chat") + " request unavailable", file=sys.stderr, flush=True)
                 response = "skip " + request_id
             print(response, flush=True)
 

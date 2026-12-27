@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../build/sc4j"
 root=SC4J-0.3.0
 cp_lib="$root/runtime/lib/*:$root/mods/scr.jar"
 mkdir -p check-classes
-javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d check-classes ../../scripts/{LocalLanGuest,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyCounter,AllyFlank,AllyMines,AllyExpansion,AllyAdvisor,AllyHistory,AllyLearning,AllyTactics,AllyHost,AllyRadio,AllyMind,AllyChat,AllyBenchmark,AllyMatches,CheckAlly,SupportCheck,PatrolCheck,HistoryCheck,HistoryReplayCheck,HistoryReport,ReviewMatch,MatchDebrief,DebriefTrace,DebriefSignals,SignalCheck,MatchEvidence,AdvisorCheck,ExpansionCheck,ExpansionTrial,MineCheck,CounterCheck,CounterTrial,FlankCheck,RetreatCheck,RetreatTrial,EscapeCheck,ArrivalCheck,RouteCheck,CouncilCheck,WarningCheck,CheckWaves,PingInputCheck,PingMapCheck,PingCheck}.java
+javac -J-XX:ActiveProcessorCount=2 --release 25 -proc:none -cp "$cp_lib" -d check-classes ../../scripts/{LocalLanGuest,AllyStarts,AllyStyle,AllyEconomy,AllyBuild,AllyIntel,AllyRecon,AllyWatch,AllyPings,AllyLocations,AllyPosts,AllyMarch,AllyRoutes,AllyOperation,AllyEscape,AllyWithdrawal,AllyRetreat,AllyCounter,AllyFlank,AllyMines,AllyExpansion,AllyAdvisor,AllyHistory,AllyLearning,AllyTactics,AllyHost,AllyRadio,AllyMind,AllyBanter,AllyChat,AllyBenchmark,AllyMatches,CheckAlly,BanterCheck,VoiceCheck,SupportCheck,PatrolCheck,HistoryCheck,HistoryReplayCheck,HistoryReport,ReviewMatch,MatchDebrief,DebriefTrace,DebriefSignals,SignalCheck,MatchEvidence,AdvisorCheck,ExpansionCheck,ExpansionTrial,MineCheck,CounterCheck,CounterTrial,FlankCheck,RetreatCheck,RetreatTrial,EscapeCheck,ArrivalCheck,RouteCheck,CouncilCheck,WarningCheck,CheckWaves,PingInputCheck,PingMapCheck,PingCheck}.java
 run_check() {
     "$root/java/bin/java" -Djava.awt.headless=true "-Dvesper.maps=$PWD/../../maps" -XX:ActiveProcessorCount=2 -Xmx768m -cp "check-classes:$cp_lib" "$@"
 }
@@ -36,7 +36,7 @@ if [[ ${1:-} == --history-replays || ${1:-} == --debrief-only ]]; then
     )
     exit
 fi
-if [[ ${1:-} == --history-only || ${1:-} == --retreat-only || ${1:-} == --counter-only || ${1:-} == --expansion-only ]]; then
+if [[ ${1:-} == --banter-only || ${1:-} == --history-only || ${1:-} == --retreat-only || ${1:-} == --counter-only || ${1:-} == --expansion-only ]]; then
     run_check SupportCheck "$@"
     exit
 fi

@@ -35,7 +35,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
     private final java.util.concurrent.atomic.AtomicReference<String> pendingMode =
         new java.util.concurrent.atomic.AtomicReference<>();
     private AllyRadio radio;
-    private boolean conversation, modelChat, strategy;
+    private boolean conversation, modelChat, strategy, banter;
     private final java.util.concurrent.atomic.AtomicBoolean patrolOverride=new java.util.concurrent.atomic.AtomicBoolean();
     AllyLearning learning;
     int patrolTicket(int sender,boolean whisper) { return learning==null ? 0 : learning.ticket(sender,whisper); }
@@ -107,11 +107,12 @@ public final class AllyHost implements LocalLanGuest.Controller {
         boolean chat = options.remove("--live-chat"), operator = options.remove("--operator-chat");
         if (chat && operator) throw new IllegalArgumentException("Only one chat operator can be active");
         boolean full = options.remove("--full"), advisor=options.remove("--advisor");
-        boolean learn=options.remove("--learn");
+        boolean learn=options.remove("--learn"), banter=options.remove("--banter");
+        if (banter && !chat) throw new IllegalArgumentException("--banter requires --live-chat");
         if (full && learn) throw new IllegalArgumentException("--learn requires defensive play");
         if (full && advisor) throw new IllegalArgumentException("--advisor requires defensive play");
         args = options.toArray(String[]::new);
-        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("crown|road 1|2 [test-frames] [--live-chat] [--advisor] [--learn] [--full]");
+        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("crown|road 1|2 [test-frames] [--live-chat [--banter]] [--advisor] [--learn] [--full]");
         var host = new AllyHost(args[0], Integer.parseInt(args[1]),full ? AllyStyle.FULL : AllyStyle.DEFENSE);
         int frames = args.length == 3 ? Integer.parseInt(args[2]) : Integer.MAX_VALUE;
         if (frames < 1) throw new IllegalArgumentException("Frame limit must be positive");
@@ -120,6 +121,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
             try { host.learning=new AllyLearning(AllyHistory.load()); }
             catch (IOException | IllegalArgumentException e) { log("History unavailable. Playing without patrol suggestions."); }
         }
+        host.banter=banter;
         host.modelChat = chat;
         host.conversation = chat || operator;
         host.run(frames);
@@ -172,11 +174,13 @@ public final class AllyHost implements LocalLanGuest.Controller {
             log("Hosting " + ROOM + " on UDP " + PORT + " • " + name + " • Top vs Bottom • Fastest • "+style);
             log("Waiting for " + guests + " guest(s) on Home Team. Select your race to start.");
             attachRadio(new AllyRadio(new LanGameChat(client),conversation ? System.err::println : null),conversation);
+            if (banter) radio.enableBanter();
             try (var mind=modelChat ? new AllyMind(radio) : null) {
                 listenForPlans();
                 waitForStart(client, lobby);
                 radio.finishLobby();
-                try (var advice=strategy ? startAdvisor() : null) {
+                try (var advice=strategy ? startAdvisor() : null;
+                     var remarks=banter ? startBanter() : null) {
                     try { LocalLanGuest.runMatch(client, lobby, data, map, frames, this); }
                     finally {
                         if (learning!=null) {
@@ -186,6 +190,17 @@ public final class AllyHost implements LocalLanGuest.Controller {
                     }
                 }
             }
+        }
+    }
+
+    private AllyMind startBanter() {
+        try {
+            var worker=new AllyMind(radio.banter());
+            log("Optional banter enabled. Ask for quiet at any time.");
+            return worker;
+        } catch (IOException unavailable) {
+            log("Spontaneous banter unavailable. Gameplay continues.");
+            return null;
         }
     }
 
@@ -462,6 +477,11 @@ public final class AllyHost implements LocalLanGuest.Controller {
             radio.report(live,sim,notice);
         if (radio!=null) for (var notice=posts.poll();notice!=null;notice=posts.poll())
             radio.report(live,sim,notice);
+        // Wait for this scan's warning, help, launch and assignment work, even if a
+        // social reply was already queued before the scan discovered the raid.
+        if (radio!=null && radio.banter()!=null && tactics.scanned(f) && !live.isPaused())
+            radio.finish(live,sim,warning==null && distress==null && push==null && mark==null
+                    && !economy.defending() && tactics.calm(f,radio.banter()));
         return true;
     }
 }

@@ -12,8 +12,35 @@ import static org.fogofwarlabs.sc4j.scr.content.ScrUnitIds.*;
 /** One match, one operator. Game messages travel through SC4J's chat channel, separate from turns. */
 final class AllyRadio {
     private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, int coverVersion, int expansionVersion, int patrol, AllyPings.Mark mark) {}
-    private record Decision(String guard, String focus, String maneuver) {}
-    private record Reply(int id, String line, Decision plan) {}
+    private record Decision(String guard, String focus, String maneuver) {
+        // Once the host accepts an order, report the actual change. A player can joke
+        // while asking for urgent help, so keep the model's social wording out of it.
+        String confirmation(int center,boolean de,String answer) {
+            var text=new StringJoiner(" ");
+            if (!guard.equals("keep")) {
+                if (guard.equals("home")) text.add(de?"Ich decke zu Hause.":"Covering home.");
+                else {
+                    String flank=guard.equals("first")?"NW":center==0?(de?"NO":"NE"):"SW";
+                    text.add((de?"Ich decke ":"Covering ")+flank+".");
+                }
+            }
+            if (!focus.equals("keep")) text.add(switch (focus) {
+                case "detection" -> de?"Detektion zuerst.":"Detection first.";
+                case "antiair" -> de?"Luftabwehr zuerst.":"Anti-air first.";
+                case "air" -> de?"Scouts zuerst.":"Scouts first.";
+                case "research" -> de?"Forschung zuerst.":"Research first.";
+                default -> de?"Ich passe den Bau an.":"Adapting production.";
+            });
+            if (!maneuver.equals("keep")) text.add(switch (maneuver) {
+                case "prepare" -> de?"Ich halte mich bereit.":"Preparing to attack.";
+                case "attack" -> de?"Ich gehe zum Angriff.":"Going on offense.";
+                case "regroup" -> de?"Ich sammle die Truppen.":"Regrouping.";
+                default -> de?"Ich entscheide wieder.":"Resuming normal tactics.";
+            });
+            return text.length()==0 ? answer : text.toString();
+        }
+    }
+    private record Reply(int id, String line, Decision plan, AllyBanter.Voice voice) {}
     private record Dispatch(int id,int sender,boolean whisper,int version) {}
     private Dispatch dispatch;
     private final Map<Integer,Request> requests = new LinkedHashMap<>();
@@ -29,6 +56,21 @@ final class AllyRadio {
     private final Consumer<String> operator;
     private Consumer<String> mind;
     private int serial, lastFocus;
+    int lastFocus() { return lastFocus; }
+    private AllyBanter banter;
+    void enableBanter() { banter=new AllyBanter(); }
+    AllyBanter banter() { return banter; }
+    private void priority() { if (banter!=null) banter.priority(); }
+
+    void finish(LiveGame live,Game sim,boolean safe) {
+        banter.finish(this,live,sim,safe,!requests.isEmpty());
+    }
+
+    boolean social(LiveGame live,Game sim,int net,boolean whisper,String text) {
+        if (net>=0 && (!ally(live,sim,live.findSlot(net)) || live.getPlayerId(live.findSlot(net))!=net)) return false;
+        int[] recipients=whisper ? new int[]{net} : teamIds(live,sim);
+        return recipients.length>0 && (!whisper || net>=0) && chat.send(encode(text,whisper),recipients);
+    }
     AllyRadio(ScrGameChat chat, Consumer<String> operator) {
         this.chat = chat;
         this.operator = operator;
@@ -39,6 +81,14 @@ final class AllyRadio {
     // Machine output is data. Never pass it through the terminal command interpreter.
     boolean decision(String line) {
         String[] parts=line.split(" ",6);
+        AllyBanter.Voice voice=null;
+        if (parts.length==6 && (parts[5].startsWith("@answer.") || parts[5].startsWith("@quip.")
+                || parts[5].startsWith("@quiet.") || parts[5].startsWith("@resume."))) {
+            int space=parts[5].indexOf(' ');
+            if (banter==null || space<0 || (voice=AllyBanter.Voice.parse(parts[5].substring(0,space)))==null) return false;
+            if (!voice.kind().equals("answer") && (!parts[2].equals("keep") || !parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
+            parts[5]=parts[5].substring(space+1);
+        }
         if (parts.length!=6 || !parts[0].equals("decide") || !parts[1].matches("[1-9][0-9]{0,7}")
                 || !(PATROL.contains(parts[2]) || EXPANSIONS.contains(parts[2]) || Set.of("keep","first","second","home","watch","post",
                         "release","screen","unscreen").contains(parts[2]))
@@ -47,7 +97,7 @@ final class AllyRadio {
                 || !clean(parts[5]) || parts[5].getBytes(StandardCharsets.UTF_8).length>78) return false;
         // A location request cannot also trigger a global attack or production change.
         if ((PATROL.contains(parts[2]) || AllyPosts.action(parts[2]) || coverAction(parts[2]) || EXPANSIONS.contains(parts[2])) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
-        return replies.offer(new Reply(Integer.parseInt(parts[1]),parts[5],new Decision(parts[2],parts[3],parts[4])));
+        return replies.offer(new Reply(Integer.parseInt(parts[1]),parts[5],new Decision(parts[2],parts[3],parts[4]),voice));
     }
 
     private static boolean coverAction(String action) {
@@ -65,7 +115,7 @@ final class AllyRadio {
         if (!team && (parts.length!=3 || !parts[0].equals("reply") || !parts[1].matches("[1-9][0-9]{0,7}"))) return false;
         String line = team ? input.strip().substring(5).strip() : parts[2];
         if (!clean(line) || line.getBytes(StandardCharsets.UTF_8).length>78) return false;
-        return replies.offer(new Reply(team?0:Integer.parseInt(parts[1]),line,null));
+        return replies.offer(new Reply(team?0:Integer.parseInt(parts[1]),line,null,null));
     }
 
     private static boolean clean(String text) {
@@ -107,15 +157,18 @@ final class AllyRadio {
     }
 
     boolean whisper(int net,String line) {
+        priority();
         return net>=0 && net<8 && chat.send(encode(line,true),new int[]{net});
     }
 
     boolean tellTeam(LiveGame live,Game sim,String line) {
+        priority();
         int[] recipients = teamIds(live,sim);
         return recipients.length>0 && chat.send(encode(line,false),recipients);
     }
 
     void report(LiveGame live,Game sim,AllyPosts.Notice notice) {
+        priority();
         int slot=live.findSlot(notice.net());
         if (!ally(live,sim,slot) || live.getPlayerId(slot)!=notice.net()) return;
         if (notice.whisper()) chat.send(encode(notice.line(),true),new int[]{notice.net()});
@@ -224,7 +277,9 @@ final class AllyRadio {
     // Called on the game thread. No inference, shell commands, stdin reads, or waits.
     void tick(LiveGame live,Game sim,AllyHost host) {
         int frame=sim.getCurrentFrame(), me=live.getLocalPlayer();
+        long markId=pings.sequence();
         pings.tick(live,sim);
+        if (markId!=pings.sequence()) priority();
         var slots=live.getReplay().getHeader().getPlayers();
         int first=(me+5)%6, second=(me+1)%6;
         requests.values().removeIf(q -> frame-q.frame()>(mind==null ? 2160 : 600));
@@ -237,7 +292,10 @@ final class AllyRadio {
             String line=decode(packet);
             if (line==null) continue;
             boolean privateLine=packet[0]==1;
-            if (!privateLine && !AllyChat.addressed(line)) continue;
+            if (!privateLine && !AllyChat.addressed(line)) {
+                if (banter!=null) banter.incoming(0,frame);
+                continue;
+            }
             if (mind==null && operator==null) {
                 String intent=AllyChat.offlineShortcut(line,slot==first?-1:1,slots.get(first).getName(),slots.get(second).getName());
                 if (intent!=null && !line.strip().endsWith("?")) host.plan(intent);
@@ -245,6 +303,7 @@ final class AllyRadio {
             }
             if (requests.size()>=16) continue;
             int id=++serial;
+            if (banter!=null) banter.incoming(id,frame);
             var mark=pings.recent(net,frame);
             requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),host.coverVersion(),host.expansionVersion(),host.patrolTicket(net,privateLine),mark));
             String name=slots.get(slot).getName();
@@ -256,6 +315,7 @@ final class AllyRadio {
                     +(host.learning==null ? "" : host.learning.context(net,privateLine))
                     +host.posts.context(mark,net,privateLine,frame);
             if (mind!=null) {
+                if (banter!=null) state+=banter.quiet() ? ", banter=quiet" : ", banter=on";
                 String a=slots.get(first).getName(), b=slots.get(second).getName();
                 if (clean(a)) state+=" first="+a;
                 if (host.guests==2 && clean(b)) state+=" second="+b;
@@ -271,7 +331,20 @@ final class AllyRadio {
                 event("VESPER_EXPIRED "+reply.id);
                 continue;
             }
+            boolean addPunchline=false;
             String response=reply.line;
+            if (reply.voice!=null) {
+                var voice=reply.voice;
+                banter.observe(reply.id,q.whisper,frame,voice);
+                if (voice.kind().equals("quip")) {
+                    banter.direct(reply.id,q.sender,q.whisper,q.frame,reply.line);
+                    continue;
+                }
+                if (!voice.kind().equals("answer")) {
+                    banter.change(reply.id,q.sender,q.whisper,voice);
+                    continue;
+                }
+            }
             if (reply.plan!=null) {
                 var p=reply.plan;
                 // A delayed approval for an expired or vetoed objective must
@@ -321,12 +394,24 @@ final class AllyRadio {
                 } else if (!host.applyDecision(p.guard,p.focus,p.maneuver)) {
                     event("VESPER_DECLINED "+reply.id);
                     continue;
-                } else if (!p.focus.equals("keep")) lastFocus=reply.id;
+                } else {
+                    if (!p.focus.equals("keep")) lastFocus=reply.id;
+                    if (reply.voice!=null) {
+                        response=p.confirmation(host.center,reply.voice.language().equals("de"),response);
+                        addPunchline=reply.voice.tone().equals("playful") && !p.focus.equals("keep")
+                                && p.guard.equals("keep") && p.maneuver.equals("keep");
+                    }
+                }
                 event("VESPER_PLAN "+reply.id+" "+p.guard+" "+p.focus+" "+p.maneuver);
+            }
+            if (addPunchline) {
+                banter.production(reply.id,q.sender,q.whisper,q.frame,response,reply.line);
+                continue;
             }
             boolean whisper = q!=null && q.whisper;
             int[] targets = whisper ? new int[]{q.sender} : teamIds(live,sim);
             // The provider treats negative IDs as broadcasts. Never send without a validated human recipient.
+            priority();
             boolean sent = targets.length>0 && chat.send(encode(response,whisper),targets);
             event((sent?"VESPER_SENT ":"VESPER_FAILED ")+reply.id+" recipients="+targets.length);
         }

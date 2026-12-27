@@ -54,11 +54,12 @@ The checks run simulated games locally, without advertising a lobby or contactin
 | `./scripts/host-ally.sh road 2` | The Glass Road, two humans and Vesper vs three computers |
 | `./scripts/host-ally.sh crown 1` | The Sunken Crown, one human and Vesper vs three computers |
 | `./scripts/host-ally.sh crown 2 --live-chat` | Defensive play with optional model conversation |
+| `./scripts/host-ally.sh road 2 --live-chat --banter` | Live conversation with occasional jokes and friendly teasing |
 | `./scripts/host-ally.sh road 2 --live-chat --advisor` | Defensive play with conversation and strategic reviews |
 | `./scripts/host-ally.sh road 2 --live-chat --learn` | Conversation and optional local match history |
 | `./scripts/host-ally.sh road 2 --full` | Aggressive build that launches its own attacks |
 
-The [Finder launcher](scripts/Host%20Allied%20LAN.command) prompts for map, guest count, live chat, strategic reviews and local learning. The last three are off by default. With one human, the second allied flank stays vacant. The number of opponents remains three.
+The [Finder launcher](scripts/Host%20Allied%20LAN.command) prompts for map, guest count, live chat, optional banter, strategic reviews and local learning. These optional features are off by default. With one human, the second allied flank stays vacant. The number of opponents remains three.
 
 **Defense** is the default. Vesper works toward 30 workers, three Gateways and a 24-fighter force, increasing replacement capacity as casualties mount. She can support an allied push, respond to a direct order or try to break a late stalemate. **Full** uses a faster attacking build with up to six Gateways and a fixed production plan. Both modes use the ordinary victory conditions. Neither guarantees a match length.
 
@@ -81,6 +82,30 @@ In a match on Mac, press **Control+Return** and check for **To Allies**. Mention
 | “Vesper, let’s go now.” | She checks readiness and declines an early launch. |
 
 In the lobby, mention her before choosing a race to allow time for a reply. Lobby conversations are public and cannot issue match orders. In a match, Vesper sends replies to allied humans or privately to the whispering player. Your own message still goes to the channel you selected.
+
+### Optional banter
+
+Vesper is quietly convinced she runs the best logistics department in the sector. Her Probes agree. Her Dragoons are still trying to find the meeting.
+
+To let her joke with the team, enable live conversation and banter in the Finder launcher, or run
+
+```sh
+./scripts/host-ally.sh road 2 --live-chat --banter
+```
+
+Banter is off by default. It works with either map and play style. Mention Vesper in allied chat or whisper to her directly. Use your own words in English or German.
+
+- “Vesper, how are those Dragoons doing with stairs?” invites a comeback.
+- “Vesper, ich muss mich konzentrieren. Bitte nur noch das Spiel.” asks her to drop the jokes.
+- “You can crack jokes again, Vesper.” releases your request for quiet. If both allies asked for quiet, both have to lift it. Preferences last for this match. The tactical calls continue.
+
+She can comment on a new unit, a second Nexus, eight Pylons or completed Storm research. She can even tease an ally about a recently lost base once the fight dies down. A lost-base joke gets at most one spontaneous attempt per match. When you ask for detection with a joke, she can answer with one. The order takes effect as soon as the host accepts it. The host checks for danger before it appends the punchline to the confirmation.
+
+A separate worker handles spontaneous remarks. The host allows at most four extra model calls per match, roughly three minutes apart. It starts no earlier than 90 seconds into the game. Addressed conversation uses the regular chat worker. The two workers share no transcript. Only addressed allied chat sets the language and tone of spontaneous lines. English is the starting language. A whisper stays private.
+
+Vesper checks again after each tactical scan. Warnings, help requests, launch calls, combat and newer messages can cancel a pending joke. A quip expires after about ten seconds. If the model is unavailable or the moment has passed, she skips the line. The chat limit is 78 bytes, so German uses ae, oe, ue and ss.
+
+[How the banter checks work](docs/testing.md#situational-banter)
 
 ### Learn between games
 
@@ -229,13 +254,14 @@ Each player has a separate marker and assignment. If you ping two different loca
 
 - LAN hosting advertises the lobby to the local network. Other players see the lobby name, map and player aliases.
 - Enabling live chat uses the host’s Codex account and may consume its usage allowance. Tell participants first. Requests can include addressed messages, whispers, aliases, flank, game status, recent ping context and up to three prior exchanges from the same channel within two minutes. Lobby, allied and individual whisper histories are kept separate in memory.
+- With banter enabled, each extra request sends an event category, language and tone. The host can add an ally’s public game alias locally to a team joke.
 - Strategy reviews send only a match summary to Codex. It includes game time, Vesper’s resources, unit counts, technology, changes in income and combat losses, the visible allied fighter count, recent air and ground peaks per opponent and the previous recommendation. The strategy worker receives no chat, player names or replay files.
 - The local ledger under `build/sc4j/history/` stores match fingerprints, player keys derived from lowercased aliases, map and seat, race, result, timing, sightings, losses and patrol duration. It contains no raw names or conversation. Anyone who knows an alias may be able to match its key. Keep it private. The chat worker receives the offer state for a relevant whisper. The host supplies the evidence locally. The strategy worker receives no history.
 - Logs, replays and reviews can contain identifying information. They stay under the ignored `build/` directory in the standard workflow. Review them before sharing a bug report.
 
 ## How it works
 
-The latency-sensitive work runs locally in Java. Independent Python workers handle optional conversation and strategy. A slow or unavailable model can delay or drop a reply while the local controller keeps playing.
+The latency-sensitive work runs locally in Java. Independent Python workers handle optional conversation, spontaneous banter and strategy. A slow or unavailable model can delay or drop a reply while the local controller keeps playing.
 
 | Layer | Where to start | Responsibility |
 | --- | --- | --- |
@@ -249,6 +275,7 @@ The latency-sensitive work runs locally in Java. Independent Python workers hand
 | Retreat cover | [AllyWithdrawal](scripts/AllyWithdrawal.java), [AllyEscape](scripts/AllyEscape.java), [AllyRetreat](scripts/AllyRetreat.java) | Recognize pursuit, find a clear route and track the guards and the withdrawing column. |
 | Joint operations | [AllyOperation](scripts/AllyOperation.java), [AllyRoutes](scripts/AllyRoutes.java), [AllyMarch](scripts/AllyMarch.java) | Track readiness, estimate travel, stage the force and measure arrivals. |
 | Minimap | [AllyPings](scripts/AllyPings.java), [AllyLocations](scripts/AllyLocations.java), [AllyPosts](scripts/AllyPosts.java) | Match confirmed pings to senders, choose reachable posts and track detachments. |
+| Banter | [AllyBanter](scripts/AllyBanter.java), [BanterCheck](scripts/BanterCheck.java), [VoiceCheck](scripts/VoiceCheck.java) | React to verified events, respect quiet requests and discard stale jokes. |
 | Conversation | [AllyRadio](scripts/AllyRadio.java), [AllyMind](scripts/AllyMind.java), [Python worker](scripts/vesper-chat.py) | Route messages, constrain model output to supported decisions and recheck requests before acting. |
 | Debrief | [MatchDebrief](scripts/MatchDebrief.java), [DebriefTrace](scripts/DebriefTrace.java), [DebriefSignals](scripts/DebriefSignals.java), [Analysis](scripts/debrief.mjs), [Viewer](scripts/debrief.html) | Combine sampled positions, sightings, orders and losses in a self-contained HTML report. |
 | Evaluation | [AllyBenchmark](scripts/AllyBenchmark.java), [ReviewMatch](scripts/ReviewMatch.java), [AuditProduction](scripts/AuditProduction.java) | Run offline matchups, verify replays and inspect production and losses. |

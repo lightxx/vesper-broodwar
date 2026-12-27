@@ -12,8 +12,13 @@ final class AllyMind implements AutoCloseable, Consumer<String> {
     private final Thread pump;
 
     AllyMind(AllyRadio radio) throws IOException {
-        this("conversation",radio::decision);
+        this(radio.banter()==null ? "conversation" : "personality",radio::decision);
         radio.connect(this);
+    }
+
+    AllyMind(AllyBanter banter) throws IOException {
+        this("aside",banter::decision);
+        banter.connect(this);
     }
 
     AllyMind(AllyAdvisor advisor) throws IOException {
@@ -24,7 +29,7 @@ final class AllyMind implements AutoCloseable, Consumer<String> {
     private AllyMind(String role,Consumer<String> answer) throws IOException {
         var script = Path.of("../../scripts/vesper-chat.py").toAbsolutePath().normalize();
         var process=new ProcessBuilder("python3","-B",script.toString());
-        if (role.equals("advisor")) process.command().add("--advisor");
+        if (!role.equals("conversation")) process.command().add("--"+role);
         worker=process.redirectError(ProcessBuilder.Redirect.INHERIT).start();
         pump=Thread.ofPlatform().daemon().name("vesper-"+role).start(() -> serve(role,answer));
     }
