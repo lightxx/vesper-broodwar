@@ -12,6 +12,8 @@ With optional live chat, you can ping a crossing and ask **“Vesper, can you ke
 
 - **Builds and expands.** She trains Probes, takes gas, establishes a second mineral line and fields Zealots and Dragoons. Her defensive build develops Observers, High Templars with Psionic Storm and Scouts. A raid can interrupt research spending.
 - **Looks out for the team.** When a visible group closes on a friendly base, she can alert allies and ping the threatened location. She calls for help when units from multiple opponents converge on her economy.
+- **[Covers a new mine](#protect-an-expansion).** Ask her to scout ahead, escort your builder and stay until your defenses are ready.
+- **[Takes strategic advice](#codex-strategy-advice).** An optional Codex worker can adjust production and how many fighters join your push.
 - **[Adapts to opponents](#counter-enemy-strategies).** She reacts to repeated Mutalisk sightings and detected cloaked attackers, tries to flank siege tanks and guards likely drop routes.
 - **[Covers a retreat](#cover-a-retreat).** She can spot a withdrawal or respond to a request. She positions a small ranged force beside the escape lane and recalls the survivors.
 - **Discusses a counterattack.** In defensive play with live chat, she can propose hitting a growing opponent based on scouted bases and forces. She pings the rally and checks each flank’s readiness. After a separate go-ahead she marks the target and calls timed departures.
@@ -21,7 +23,7 @@ The core runs headlessly through [SC4J](https://github.com/fogofwarlabs/sc4j) an
 
 ## Set up the host
 
-The supported setup is **Apple Silicon macOS** with a local StarCraft installation at `/Applications/StarCraft`. You also need Git, a JDK whose `javac` supports `--release 25` (tested with JDK 27), and Python 3 for benchmark reports and optional chat. The installer uses the macOS command-line tools `curl`, `shasum` and `unzip`.
+The supported setup is **Apple Silicon macOS** with a local StarCraft installation at `/Applications/StarCraft`. You also need Git, a JDK whose `javac` supports `--release 25` (tested with JDK 27), and Python 3 for benchmark reports, optional chat and strategy reviews. The installer uses the macOS command-line tools `curl`, `shasum` and `unzip`.
 
 Clone this repository using GitHub’s **Code** menu, open the checkout in Terminal and run these commands.
 
@@ -51,9 +53,10 @@ The checks run simulated games locally, without advertising a lobby or contactin
 | `./scripts/host-ally.sh road 2` | The Glass Road, two humans and Vesper vs three computers |
 | `./scripts/host-ally.sh crown 1` | The Sunken Crown, one human and Vesper vs three computers |
 | `./scripts/host-ally.sh crown 2 --live-chat` | Defensive play with optional model conversation |
+| `./scripts/host-ally.sh road 2 --live-chat --advisor` | Defensive play with conversation and strategic reviews |
 | `./scripts/host-ally.sh road 2 --full` | Aggressive build that launches its own attacks |
 
-The [Finder launcher](scripts/Host%20Allied%20LAN.command) prompts for map, guest count and live chat. Chat is off by default. With one human, the second allied flank stays vacant. The number of opponents remains three.
+The [Finder launcher](scripts/Host%20Allied%20LAN.command) prompts for map, guest count, live chat and strategic reviews. Both model features are off by default. With one human, the second allied flank stays vacant. The number of opponents remains three.
 
 **Defense** is the default. Vesper works toward 30 workers, three Gateways and a 24-fighter force, increasing replacement capacity as casualties mount. She can support an allied push, respond to a direct order or try to break a late stalemate. **Full** uses a faster attacking build with up to six Gateways and a fixed production plan. Both modes use the ordinary victory conditions. Neither guarantees a match length.
 
@@ -76,6 +79,34 @@ In a match on Mac, press **Control+Return** and check for **To Allies**. Mention
 | “Vesper, let’s go now.” | She checks readiness and declines an early launch. |
 
 In the lobby, mention her before choosing a race to allow time for a reply. Lobby conversations are public and cannot issue match orders. In a match, Vesper sends replies to allied humans or privately to the whispering player. Your own message still goes to the channel you selected.
+
+### Protect an expansion
+
+With **Defense** and **live chat** enabled, ask Vesper to scout a mine and cover your builder. Keep control of your worker and place the base yourself.
+
+- **Name the site.** “Vesper, I’m expanding to my natural. Could you protect my SCV on the way?”
+- **Point it out.** On Mac, hold Option and click the minerals on the minimap. Within 20 seconds, ask “Vesper, can you guard my builder while I take this mine?” She matches your own recent ping. If a direction fits several mines or the ping conflicts with your description, she asks you to clarify.
+- **Check in or cancel.** Ask how the escort is doing or say “Never mind, I’m pulling my worker back.” For a private assignment, whisper again. Only the player who requested it can release it through chat.
+
+Wait for the report. Vesper checks the ground route, warns about visible enemies and flags gaps in vision. She needs sight of a worker and three or four spare Zealots or Dragoons, with at least eight fighters left in reserve. A spare Observer scouts ahead if its flight path looks safe. “No enemies seen” is limited to current vision.
+
+One escort can be out at a time. The guards follow alongside the worker and take a position clear of the base footprint. Once the base finishes, Vesper checks twice for a quiet site with at least three of your nearby fighters, a completed Photon Cannon or a Sunken Colony. She can return earlier if the build disappears, the worker stops progressing, the guards are badly outnumbered or the team needs them elsewhere. A time limit also brings them back if she cannot confirm a handoff.
+
+### Codex strategy advice
+
+Enable **optional strategic reviews** independently of live chat. To use both on The Glass Road, run
+
+```sh
+./scripts/host-ally.sh road 2 --live-chat --advisor
+```
+
+The host starts a separate Codex CLI worker for strategy. It uses the signed-in account’s default model at medium reasoning effort. Set `VESPER_ADVISOR_MODEL` to select a compatible model. Reviews use account quota and are off by default. They require Defense mode and cannot be combined with `--full`.
+
+Starting around minute six at Fastest, Vesper can request a review at most once every two game minutes during quiet periods. The adviser weighs her economy, technology, losses, visible allies and recent enemy sightings. It can favor Dragoons, Observers, Scouts, research or a mixed army. It can also cap voluntary support for an allied push at four, eight or twelve fighters. Vesper can explain the change in team chat. The adviser cannot start an attack, move a unit or choose coordinates.
+
+Human orders, urgent defense, local counters and existing assignments take precedence. The simulation keeps running while the worker thinks. Vesper drops stale replies after about 20 seconds. Guidance expires about 144 seconds after the request, or earlier when priorities change.
+
+An operator actively supervising the running host can type `status` and give a temporary suggestion such as `guide research protect` in the **host terminal**, even with the automatic adviser off. The first choice is `auto`, `research`, `air`, `detection` or `antiair`. The second is `protect`, `balanced` or `support`. These controls stay on the host. Players can keep using ordinary language in game. Automatic reviews run independently of any open Codex conversation.
 
 ### Counter enemy strategies
 
@@ -153,17 +184,20 @@ Each player has a separate marker and assignment. If you ping two different loca
 
 - LAN hosting advertises the lobby to the local network. Other players see the lobby name, map and player aliases.
 - Enabling live chat uses the host’s Codex account and may consume its usage allowance. Tell participants first. Requests can include addressed messages, whispers, aliases, flank, game status, recent ping context and up to three prior exchanges from the same channel within two minutes. Lobby, allied and individual whisper histories are kept separate in memory.
+- Strategy reviews send only a match summary to Codex. It includes game time, Vesper’s resources, unit counts, technology, changes in income and combat losses, the visible allied fighter count, recent air and ground peaks per opponent and the previous recommendation. The strategy worker receives no chat, player names or replay files.
 - Logs, replays and reviews can contain identifying information. They stay under the ignored `build/` directory in the standard workflow. Review them before sharing a bug report.
 
 ## How it works
 
-The latency-sensitive work runs locally in Java. A separate Python worker interprets conversation. A slow or unavailable model can delay or drop a reply while the local controller keeps playing.
+The latency-sensitive work runs locally in Java. Independent Python workers handle optional conversation and strategy. A slow or unavailable model can delay or drop a reply while the local controller keeps playing.
 
 | Layer | Where to start | Responsibility |
 | --- | --- | --- |
 | LAN and starts | [AllyHost](scripts/AllyHost.java), [AllyStarts](scripts/AllyStarts.java), [LocalLanGuest](scripts/LocalLanGuest.java) | Host and synchronize the game. Search normal lobby seeds for neighboring starts. |
 | Production | [AllyEconomy](scripts/AllyEconomy.java), [AllyBuild](scripts/AllyBuild.java) | Spend resources, place buildings, train units and schedule research. |
 | Defense and scouting | [AllyTactics](scripts/AllyTactics.java), [AllyWatch](scripts/AllyWatch.java), [AllyRecon](scripts/AllyRecon.java), [AllyIntel](scripts/AllyIntel.java) | Track visible threats, remember sightings and decide how to split forces. |
+| Expansion cover | [AllyMines](scripts/AllyMines.java), [AllyExpansion](scripts/AllyExpansion.java) | Resolve mine sites, check routes, follow workers and hand over to defenses. |
+| Strategy | [AllyAdvisor](scripts/AllyAdvisor.java) | Summarize recent sight, validate advice and expire temporary production and support changes. |
 | Enemy strategies | [AllyCounter](scripts/AllyCounter.java), [AllyFlank](scripts/AllyFlank.java) | Weigh visible evidence for each opponent, adjust production and divert spare fighters. |
 | Retreat cover | [AllyWithdrawal](scripts/AllyWithdrawal.java), [AllyEscape](scripts/AllyEscape.java), [AllyRetreat](scripts/AllyRetreat.java) | Recognize pursuit, find a clear route and track the guards and the withdrawing column. |
 | Joint operations | [AllyOperation](scripts/AllyOperation.java), [AllyRoutes](scripts/AllyRoutes.java), [AllyMarch](scripts/AllyMarch.java) | Track readiness, estimate travel, stage the force and measure arrivals. |
@@ -171,11 +205,11 @@ The latency-sensitive work runs locally in Java. A separate Python worker interp
 | Conversation | [AllyRadio](scripts/AllyRadio.java), [AllyMind](scripts/AllyMind.java), [Python worker](scripts/vesper-chat.py) | Route messages, constrain model output to supported decisions and recheck requests before acting. |
 | Evaluation | [AllyBenchmark](scripts/AllyBenchmark.java), [ReviewMatch](scripts/ReviewMatch.java), [AuditProduction](scripts/AuditProduction.java) | Run offline matchups, verify replays and inspect production and losses. |
 
-Vesper knows the terrain of these two maps. Her threat estimates use sightings and can go stale under fog of war. The model cannot select arbitrary coordinates or send game packets. Java resolves the target from a confirmed ping, checks the sender and available units, and issues the orders. Model interpretation can still be wrong.
+Vesper knows the terrain of these two maps. Her threat estimates use sightings and can go stale under fog of war. The model cannot select arbitrary coordinates or send game packets. Java resolves the target from a known site or confirmed ping, checks the sender and available units, and issues the orders. Model interpretation can still be wrong.
 
 ## What has been tested
 
-The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover and adaptive production. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The new two-player ping interaction still needs an end-to-end check on two native clients.
+The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, coordinated attacks, retreat cover, adaptive production, expansion escorts and strategy reviews. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The latest team interactions still need an end-to-end check on two native clients.
 
 This is an experimental LAN project for two specific maps and a Protoss teammate. It has no Battle.net matchmaking support. StarCraft and Brood War are Blizzard titles. This independent project includes its own code and custom scenarios. You supply the game installation. SC4J and the map tools are separate upstream projects.
 

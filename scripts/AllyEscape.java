@@ -43,7 +43,7 @@ final class AllyEscape {
         }
     }
 
-    private boolean open(Game sim,int x,int y) {
+    boolean open(Game sim,int x,int y) {
         if (x<0 || y<0 || x>=width || y>=height) return false;
         int flags=sim.getMap().getTileFlags(x,y);
         return (flags & (WALKABLE|PARTIALLY_WALKABLE|UNWALKABLE))==WALKABLE
@@ -57,9 +57,9 @@ final class AllyEscape {
         return 10*Math.max(a,b)+4*Math.min(a,b);
     }
 
-    // One bounded A* search at assignment time. Avoid using the game's own mutable
-    // pathfinder, and stop just short of the (normally occupied) allied depot.
-    private List<Integer> path(Game sim,int sx,int sy,int hx,int hy) {
+    // A* over public terrain and visible occupancy. End on an exact guard tile
+    // or short of an occupied depot. Costs are 10 per straight step, 14 diagonal.
+    List<Integer> path(Game sim,int sx,int sy,int hx,int hy,int stopDistance) {
         int start=sx+sy*width;
         int[] cost=new int[width*height], prev=new int[cost.length];
         var queue=new PriorityQueue<>(Comparator.comparingInt(Step::score)
@@ -70,7 +70,7 @@ final class AllyEscape {
             Step step=queue.remove();
             if (step.cost!=cost[step.tile]) continue;
             int x=step.tile%width,y=step.tile/width;
-            if (distance(x-hx,y-hy)<=35) {
+            if (distance(x-hx,y-hy)<=stopDistance) {
                 var out=new ArrayList<Integer>();
                 for (int i=step.tile;i!=start;i=prev[i]) out.add(i);
                 out.add(start);
@@ -99,7 +99,7 @@ final class AllyEscape {
                 || homeX>=width*T || homeY>=height*T) return null;
         var regions=sim.getPathSystem().requireTerrainContours().getRegions();
         if (!regions.sharesComponent(fromX,fromY,homeX,homeY)) return null;
-        var road=path(sim,fromX/T,fromY/T,homeX/T,homeY/T);
+        var road=path(sim,fromX/T,fromY/T,homeX/T,homeY/T,35);
         if (road.size()<7) return null;
         // Only use a crossing that the withdrawal actually traverses. The nearest
         // bridge as the crow flies can be on the wrong side of a cliff.

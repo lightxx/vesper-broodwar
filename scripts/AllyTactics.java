@@ -95,6 +95,13 @@ public final class AllyTactics {
     final AllyCounter counters=new AllyCounter();
     private final AllyFlank flankPlan=new AllyFlank();
     private String detourReport;
+    AllyAdvisor advisor;
+
+    boolean canAdvise() {
+        return style==AllyStyle.DEFENSE && directive.equals("auto") && flank==0 && joint==null
+                && !reserved() && !posts.active() && !underAttack() && alarm==null && distress==null
+                && !counters.antiAir() && !counters.detection() && !breakingStalemate && breakAt==0;
+    }
 
     String counterReport(int frame,String focus) {
         if (style!=AllyStyle.DEFENSE || frame!=nextScan-24) return null;
@@ -105,6 +112,22 @@ public final class AllyTactics {
     private final AllyRecon recon;
     final AllyPosts posts;
     private boolean listenForPosts;
+    private final AllyExpansion expansion;
+    boolean escorting() { return expansion!=null && expansion.active(); }
+    int expansionVersion() { return expansion==null ? 0 : expansion.version(); }
+    String expansionStatus(boolean whisper,int net) {
+        return expansion==null ? "your expansion=none" : expansion.status(whisper,net);
+    }
+    AllyPosts.Notice expansionNotice() { return expansion==null ? null : expansion.poll(); }
+    String expansionOrder(LiveGame live,Game sim,int slot,boolean whisper,String site,AllyPings.Mark mark,boolean stop) {
+        if (expansion==null) return "Expansion cover needs defensive play.";
+        if (!AllyRadio.ally(live,sim,slot)) return "I need a current teammate to request that.";
+        if (stop) return expansion.release(sim.getCurrentFrame(),live.getPlayerId(slot),whisper);
+        if (reserved() || posts.active() || joint!=null || sortie!=null || attacking || !directive.equals("auto")
+                || breakAt!=0 || breakingStalemate) return "My troops are committed. Ask me again after we regroup.";
+        return expansion.start(live,sim,slot,whisper,site,mark,recon,underAttack() || alarm!=null || distress!=null);
+    }
+
     private final AllyRetreat retreat;
     boolean covering() { return retreat!=null && retreat.active()!=null; }
     int coverVersion() { return retreat==null ? 0 : retreat.version(); }
@@ -133,6 +156,7 @@ public final class AllyTactics {
         if (returning!=null) return "My troops are still regrouping.";
         String line=retreat.start(slot,frame,requested,whisper);
         if (!covering()) return line;
+        if (escorting()) expansion.yieldToRetreat(frame,whisper);
         if (joint!=null) {
             cancelPlan(frame,whisper ? "Change of plan." : "Covering a withdrawal.",false);
             returningHandles.removeAll(retreat.active().guards);
@@ -184,7 +208,7 @@ public final class AllyTactics {
     void simulateDiscussion() { enableDiscussion(); simulatedTeam=true; }
     int proposalId() { return joint==null ? 0 : joint.id; }
     int launchTicket() { return joint==null ? 0 : joint.ticket(); }
-    boolean reserved() { return covering() || returning!=null || joint!=null && (preparing() || joint.committed()); }
+    boolean reserved() { return escorting() || covering() || returning!=null || joint!=null && (preparing() || joint.committed()); }
     void timingSent(int frame,boolean sent) {
         if (joint==null || !joint.needsTiming()) return;
         if (sent) {
@@ -207,7 +231,7 @@ public final class AllyTactics {
 
     // Called after the scan. A failed send must not silently put the team on hold.
     boolean propose(Game sim,int frame,java.util.function.Predicate<String> send) {
-        if (!discuss || participants==0 || covering() || returning!=null || frame!=nextScan-24 || recentWarning(frame) || frame<nextDiscussion || joint!=null || frame<10*AllyIntel.MINUTE
+        if (!discuss || participants==0 || escorting() || covering() || returning!=null || frame!=nextScan-24 || recentWarning(frame) || frame<nextDiscussion || joint!=null || frame<10*AllyIntel.MINUTE
                 || !directive.equals("auto") || attacking || sortie!=null || breakingStalemate || breakAt!=0
                 || underAttack() || alarm!=null || distress!=null || pushCall!=null || army.size()<14) return false;
         nextDiscussion=frame+120;
@@ -403,6 +427,7 @@ public final class AllyTactics {
         posts=new AllyPosts(map,recon);
         center = AllyStarts.center(map);
         watch=new AllyWatch(center);
+        expansion=style==AllyStyle.DEFENSE ? new AllyExpansion(map,center) : null;
         retreat=enablesRetreats && style==AllyStyle.DEFENSE ? new AllyRetreat(map,center) : null;
         rallies = center == 1
                 ? new Point[]{tile(74,46),tile(32,121),tile(74,198)}
@@ -464,6 +489,7 @@ public final class AllyTactics {
             posts.refresh(live,sim,frame,underAttack() || alarm!=null && pressure>=4);
             if (posts.active()) deployPosts(live,sim,frame);
         }
+        if (expansion!=null) updateExpansion(live,sim,frame);
         if (retreat!=null) updateRetreat(frame);
         updatePlan(frame,sim);
         if (army.isEmpty()) { returning=null; returningHandles.clear(); }
@@ -477,7 +503,7 @@ public final class AllyTactics {
             scout = 0;
             return;
         }
-        if (covering() || joint!=null || returning!=null || directive.equals("prepare") || majorPush || style == AllyStyle.DEFENSE && !breakStalemate(sim,frame)) {
+        if (escorting() || covering() || joint!=null || returning!=null || directive.equals("prepare") || majorPush || style == AllyStyle.DEFENSE && !breakStalemate(sim,frame)) {
             defendTeam(frame,ranged,rally,forward,live);
             return;
         }
@@ -620,7 +646,7 @@ public final class AllyTactics {
         int n=army.size();
         boolean manual=directive.equals("attack");
         boolean staging=directive.equals("prepare");
-        boolean holding=covering() || directive.equals("regroup") || staging || joint!=null || returning!=null;
+        boolean holding=escorting() || covering() || directive.equals("regroup") || staging || joint!=null || returning!=null;
         if (joint==null && staging && !warned && n>=PUSH_SIZE && !underAttack() && alarm==null && distress==null) {
             pushCall="Ready with "+n+" fighters. Waiting for your go-ahead.";
             warned=true;
@@ -661,7 +687,8 @@ public final class AllyTactics {
         }
         front=target!=null ? target.pos : sortie;
         attacking=front!=null && alarm==null;
-        int leave=attacking ? strikeSize(n,majorPush ? 24 : manual ? 12 : 8) : 0;
+        int supportLimit=advisor==null || !canAdvise() ? 8 : advisor.supportLimit();
+        int leave=attacking ? strikeSize(n,majorPush ? 24 : manual ? 12 : supportLimit) : 0;
         var orders=new LinkedHashMap<Mission,ArrayList<Fighter>>();
         var free=new ArrayList<>(army);
         if (returning!=null) recall(frame,free,orders);
@@ -784,6 +811,7 @@ public final class AllyTactics {
     private void observe(Game sim, int frame) {
         detourReport=null;
         if (style==AllyStyle.DEFENSE) flankPlan.begin(frame);
+        if (expansion!=null) expansion.begin(frame);
         if (listenForPosts) posts.beginScan();
         army.clear();
         observers.clear();
@@ -816,13 +844,19 @@ public final class AllyTactics {
                 if (p == center || relations.getAlliance(center,p) != PlayerRelations.ENEMY) {
                     if ((types.getFlags(type) & (UnitTypeFlags.BUILDING | UnitTypeFlags.SUBUNIT))==0)
                         friendlies.add(u);
+                    if (expansion!=null && (u.getStatus() & UnitStatusFlags.FLYING)==0)
+                        expansion.friendly(p,pool.getHandle(i),type,pos.x,pos.y,
+                                (u.getStatus() & (UnitStatusFlags.COMPLETED | UnitStatusFlags.DISABLED))==UnitStatusFlags.COMPLETED);
                     if (style == AllyStyle.DEFENSE && p != center && p < 6
                             && sim.getPlayerTable().requirePlayer(p).getTeam()==sim.getPlayerTable().requirePlayer(center).getTeam()
                             && (types.getFlags(type) & (UnitTypeFlags.BUILDING | UnitTypeFlags.SUBUNIT))==0
                             && type!=PROTOSS_PROBE && type!=ZERG_DRONE && type!=TERRAN_SCV
-                            && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0 && sim.getUnitQueries().canAttack(u))
+                            && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0
+                            // canAttack would inspect hidden hangar counts for these types.
+                            && (types.isCarrier(type) || types.isReaver(type) || sim.getUnitQueries().canAttack(u)))
                     {
                         alliedColumn.add(pos);
+                        expansion.ally(p,pool.getHandle(i),type,pos.x,pos.y);
                         if (retreat!=null && retreat.guest(p) && (u.getStatus() & UnitStatusFlags.FLYING)==0)
                             retreat.sight.ally(p,pool.getHandle(i),pos.x,pos.y);
                         if (joint!=null) joint.observe(p==(center+5)%6 ? 1 : 2,pool.getHandle(i),pos.x,pos.y,
@@ -858,13 +892,20 @@ public final class AllyTactics {
                 boolean air = (u.getStatus() & UnitStatusFlags.FLYING) != 0;
                 boolean worker = type == PROTOSS_PROBE || type == TERRAN_SCV || type == ZERG_DRONE;
                 if (!building && !worker && (types.getFlags(type) & UnitTypeFlags.SUBUNIT)==0
-                        && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0 && sim.getUnitQueries().canAttack(u)) {
+                        && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0
+                        && (types.isCarrier(type) || types.isReaver(type) || sim.getUnitQueries().canAttack(u))) {
+                    if (advisor!=null && type!=PROTOSS_INTERCEPTOR) advisor.fighter(p,air);
                     if (style==AllyStyle.DEFENSE) counters.fighter(p,type,u.getStatus(),pos.x,pos.y);
+                    if (expansion!=null) expansion.enemy(type,pos.x,pos.y);
                     raiders.add(new Raider(pos,p));
                     if (retreat!=null && retreat.sampling(frame)) retreat.sight.pursuer(pool.getHandle(i),pos.x,pos.y);
                     watch.fighter(pool.getHandle(i),p,type,pos.x,pos.y,air);
                     if (discuss) intel.fighter(p,type);
                 }
+                if (expansion!=null && building && (type==PROTOSS_PHOTON_CANNON || type==ZERG_SUNKEN_COLONY
+                        || type==TERRAN_BUNKER || type==TERRAN_MISSILE_TURRET || type==ZERG_SPORE_COLONY
+                        || type==PROTOSS_NEXUS || type==TERRAN_COMMAND_CENTER || type==ZERG_HATCHERY || type==ZERG_LAIR
+                        || type==ZERG_HIVE)) expansion.enemy(type,pos.x,pos.y);
                 if (listenForPosts && (building || worker) && !air && (u.getStatus() & UnitStatusFlags.COMPLETED)!=0) {
                     if (discuss) intel.sighting(p,type,pool.getHandle(i),pos.x,pos.y,frame);
                     if (type==TERRAN_MISSILE_TURRET || type==PROTOSS_PHOTON_CANNON || type==ZERG_SPORE_COLONY)
@@ -887,6 +928,7 @@ public final class AllyTactics {
             }
             flankPlan.finish(sim,center);
             counters.finish(frame);
+            if (advisor!=null) advisor.scan(frame,alliedColumn.size());
         }
         if (discuss) intel.finish(frame,(x,y) -> (sim.getMap().getTileFlagsAtPosition(x,y)&bit)==0);
         buildings.values().removeIf(c -> c.frame < frame &&
@@ -929,6 +971,47 @@ public final class AllyTactics {
         }
         submit(live,orders,frame);
         holdPosition(live,hold);
+    }
+
+    // Remove this detachment before the ordinary patrol and retreat allocators.
+    // Wait for observed positions on both legs, including urgent recalls.
+    private void updateExpansion(LiveGame live,Game sim,int frame) {
+        for (var f:army) expansion.own(f.handle,f.unit.getUnitId(),f.pos.x,f.pos.y);
+        for (var f:observers) expansion.own(f.handle,PROTOSS_OBSERVER,f.pos.x,f.pos.y);
+        if (!escorting()) return;
+        if (!directive.equals("auto")) expansion.recall(frame,"Orders changed.");
+        boolean raid=distress!=null || raiders.stream().anyMatch(e->
+                nexuses.stream().anyMatch(n->n.near(e.pos,18)));
+        Point home=starts[center];
+        if (!nexuses.isEmpty()) home=Collections.min(nexuses,Comparator.comparingInt(starts[center]::distance));
+        expansion.update(live,sim,frame,home.x,home.y,raid,recon);
+        if (!escorting()) return;
+        for (var it=observers.iterator();it.hasNext();) {
+            var eye=it.next();
+            if (eye.handle!=expansion.observer()) continue;
+            it.remove();
+            if (moveSupport(live,sim,eye,new Point(expansion.eyeX(),expansion.eyeY()),frame)) observations++;
+        }
+        var goal=new Point(expansion.x(),expansion.y());
+        boolean returning=expansion.returning();
+        boolean hold=expansion.stationed();
+        var mission=new Mission(goal,0,false,returning || hold);
+        var move=new ArrayList<Fighter>();
+        var here=new ArrayList<Fighter>();
+        for (var it=army.iterator();it.hasNext();) {
+            var f=it.next();
+            if (!expansion.member(f.handle)) continue;
+            it.remove();
+            if (returning && f.pos.near(goal,8)) continue;
+            if (f.pos.near(goal,2)) {
+                if (f.unit.getPrimaryOrder()!=ScrOrderIds.HOLD_POSITION) here.add(f);
+            } else if (mission.withdraw) {
+                var old=sent.get(f.handle);
+                if (old==null || !old.mission.equals(mission) || frame-old.frame>=72) move.add(f);
+            } else if (needsOrder(f,mission,frame)) move.add(f);
+        }
+        if (!move.isEmpty()) submit(live,Map.of(mission,move),frame);
+        holdPosition(live,here);
     }
 
     private void screen(LiveGame live,int frame,List<Fighter> free) {

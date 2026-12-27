@@ -42,9 +42,14 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 
 ## 5. Protect an expansion
 
-Scout a proposed site and escort the builder with a small force. Leave the building footprint and mining routes clear. Return when construction is secure, canceled or too risky.
+**Implemented and tested headlessly. Native-client playtest pending.**
 
-**Test** an ambush, a canceled expansion, a successful build and an urgent recall.
+- [x] Resolve a [request for expansion cover](../README.md#protect-an-expansion) from the speaker’s description or minimap ping. Report danger and incomplete vision.
+- [x] Scout the route, escort the worker and leave the building footprint clear. Hand over to friendly defenses or recall the guards.
+- [x] [Compare construction with and without guards](testing.md#expansion-escorts-and-strategy) and test small and large attacks, cancellation, release and a home emergency.
+- [ ] Check the worker’s route, warnings and handoff from both human clients.
+
+[Optional Codex strategy advice](../README.md#codex-strategy-advice) can now influence production and support for an allied push during the current match. Reviews have no cross-match memory.
 
 ## 6. Learn between games
 

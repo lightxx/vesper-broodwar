@@ -11,13 +11,17 @@ import static org.fogofwarlabs.sc4j.scr.content.ScrUnitIds.*;
 
 /** One match, one operator. Game messages travel through SC4J's chat channel, separate from turns. */
 final class AllyRadio {
-    private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, int coverVersion, AllyPings.Mark mark) {}
+    private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, int coverVersion, int expansionVersion, AllyPings.Mark mark) {}
     private record Decision(String guard, String focus, String maneuver) {}
     private record Reply(int id, String line, Decision plan) {}
+    private record Dispatch(int id,int sender,boolean whisper,int version) {}
+    private Dispatch dispatch;
     private final Map<Integer,Request> requests = new LinkedHashMap<>();
     private final ArrayBlockingQueue<Reply> replies = new ArrayBlockingQueue<>(16);
     final AllyPings pings=new AllyPings();
-    private final int[] lastCoverDecision=new int[8];
+    private final int[] lastCoverDecision=new int[8], lastExpansion=new int[8];
+    private static final Set<String> EXPANSIONS=Set.of("expand_ping","expand_natural","expand_n","expand_ne",
+            "expand_e","expand_se","expand_s","expand_sw","expand_w","expand_nw","expand_wgas","expand_egas","expand_cancel");
     private final int[] lastReadiness=new int[8];
     private final int[] lastPostDecision=new int[8];
     private final ScrGameChat chat;
@@ -35,12 +39,13 @@ final class AllyRadio {
     boolean decision(String line) {
         String[] parts=line.split(" ",6);
         if (parts.length!=6 || !parts[0].equals("decide") || !parts[1].matches("[1-9][0-9]{0,7}")
-                || !Set.of("keep","first","second","home","watch","post","release","screen","unscreen").contains(parts[2])
+                || !(EXPANSIONS.contains(parts[2]) || Set.of("keep","first","second","home","watch","post",
+                        "release","screen","unscreen").contains(parts[2]))
                 || !Set.of("keep","auto","air","research","detection","antiair").contains(parts[3])
                 || !Set.of("keep","auto","attack","regroup","prepare","ready","delay").contains(parts[4])
                 || !clean(parts[5]) || parts[5].getBytes(StandardCharsets.UTF_8).length>78) return false;
         // A location request cannot also trigger a global attack or production change.
-        if ((AllyPosts.action(parts[2]) || coverAction(parts[2])) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
+        if ((AllyPosts.action(parts[2]) || coverAction(parts[2]) || EXPANSIONS.contains(parts[2])) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
         return replies.offer(new Reply(Integer.parseInt(parts[1]),parts[5],new Decision(parts[2],parts[3],parts[4])));
     }
 
@@ -123,6 +128,34 @@ final class AllyRadio {
         if (m.ambiguous()) return "I saw two spots. Ping the one you mean and ask again?";
         if (action.equals("post") && host.reserved()) return "My ground troops are committed. Ask me again after we regroup.";
         return host.posts.assign(sim,m,q.whisper,action);
+    }
+
+    private String expansion(AllyHost host,LiveGame live,Game sim,Request q,int id,String action) {
+        if (id<=lastExpansion[q.sender]) return null;
+        lastExpansion[q.sender]=id;
+        int now=sim.getCurrentFrame();
+        boolean cancel=action.equals("expand_cancel");
+        // A follow-up can arrive before the first model response. Only allow that
+        // cancellation to cross the one dispatch it follows, never a reassignment.
+        boolean followup=cancel && dispatch!=null && dispatch.id<id && dispatch.sender==q.sender
+                && dispatch.whisper==q.whisper && dispatch.version==q.expansionVersion+1
+                && dispatch.version==host.expansionVersion() && host.escorting();
+        if (now-q.frame>12*24 || q.coverVersion!=host.coverVersion()
+                || (q.expansionVersion!=host.expansionVersion() && !followup))
+            return "The situation changed. Please ask again if you need an escort.";
+        var mark=q.mark;
+        if (!cancel) {
+            if (mark!=pings.recent(q.sender,now)) return "Your mark changed or expired. Ping the mine and ask again.";
+            if (mark!=null && (mark.ambiguous() || mark.slot()!=live.findSlot(q.sender)))
+                return "Please ping one mine and ask again.";
+            if (action.equals("expand_ping") && mark==null) return "Which mine? Ping the minerals and ask me again.";
+        }
+        // The worker chooses a description. Only the game resolves a site or a player.
+        String result=host.expansionOrder(live,sim,live.findSlot(q.sender),q.whisper,
+                action.substring("expand_".length()),cancel ? null : mark);
+        if (!cancel && host.expansionVersion()==q.expansionVersion+1)
+            dispatch=new Dispatch(id,q.sender,q.whisper,host.expansionVersion());
+        return result;
     }
 
     static String status(Game sim,int me) {
@@ -208,13 +241,14 @@ final class AllyRadio {
             if (requests.size()>=16) continue;
             int id=++serial;
             var mark=pings.recent(net,frame);
-            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),host.coverVersion(),mark));
+            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),host.coverVersion(),host.expansionVersion(),mark));
             String name=slots.get(slot).getName();
             if (!clean(name)) name="ally";
             String channel=privateLine?"private":"team", flank=slot==first?"first":"second";
             // Only the speaker's own assignment can be referred to as "my guard".
             String state="frame="+frame+" "+status(sim,me)+" "+host.teamState()
-                    +", "+host.coverStatus(privateLine,net)+host.posts.context(mark,net,privateLine,frame);
+                    +", "+host.coverStatus(privateLine,net)+", "+host.expansionStatus(privateLine,net)
+                    +host.posts.context(mark,net,privateLine,frame);
             if (mind!=null) {
                 String a=slots.get(first).getName(), b=slots.get(second).getName();
                 if (clean(a)) state+=" first="+a;
@@ -247,17 +281,25 @@ final class AllyRadio {
                     event("VESPER_EXPIRED "+reply.id+" focus");
                     continue;
                 }
-                if (coverAction(p.guard)) {
+                if (EXPANSIONS.contains(p.guard)) {
+                    response=expansion(host,live,sim,q,reply.id,p.guard);
+                    if (response==null) continue;
+                } else if (coverAction(p.guard)) {
                     // The sender can ask only for their own column. A late all-clear
                     // must not recall a replacement detachment, even for the same ally.
                     if (reply.id<=lastCoverDecision[q.sender]) continue;
                     lastCoverDecision[q.sender]=reply.id;
-                    if (frame-q.frame>12*24 || q.coverVersion!=host.coverVersion())
+                    if (frame-q.frame>12*24 || q.coverVersion!=host.coverVersion()
+                            || q.expansionVersion!=host.expansionVersion())
                         response="The situation changed. Please ask again if you still need cover.";
                     else response=host.coverOrder(live.findSlot(q.sender),frame,q.whisper,p.guard.equals("unscreen"));
                 } else if ((p.maneuver.equals("attack") || p.maneuver.equals("prepare")) &&
                         (host.covering() || q.coverVersion!=host.coverVersion())) {
                     response="Hold the attack. Let's confirm again after the withdrawal.";
+                } else if ((host.escorting() || q.expansionVersion!=host.expansionVersion()) &&
+                        (p.maneuver.equals("attack") || p.maneuver.equals("prepare")
+                        || p.guard.equals("post") || p.guard.equals("watch"))) {
+                    response="My troops need to regroup. Please confirm again once they're back.";
                 } else if (AllyPosts.action(p.guard)) {
                     // The model supplies intent only. Coordinates come from this sender's
                     // confirmed turn at request time, never from chat or generated text.

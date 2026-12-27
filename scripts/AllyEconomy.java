@@ -22,21 +22,31 @@ import org.fogofwarlabs.sc4j.scr.game.unit.UnitStatusFlags;
 public final class AllyEconomy {
     final AllyStyle style;
     AllyEconomy(AllyStyle style) { this.style = style; }
-    private String priority = "auto";
+    private String priority = "auto", guidance = "auto";
+
+    void advise(String plan) { guidance=plan; }
+
+    // Human requests outrank automatic counters. Both outrank optional strategic advice.
+    String focus() {
+        if (!priority.equals("auto")) return priority;
+        if (defending() || preparing || counters!=null && (counters.antiAir() || counters.detection())) return "auto";
+        return guidance;
+    }
     private boolean preparing;
     private AllyCounter counters;
 
     // Keep the human priority separate so a new instruction takes effect even between scans.
     void adapt(AllyTactics tactics) { if (style==AllyStyle.DEFENSE) counters=tactics.counters; }
     boolean antiAir() {
-        return priority.equals("antiair") || priority.equals("auto") && counters!=null && counters.antiAir();
+        return focus().equals("antiair") || priority.equals("auto") && counters!=null && counters.antiAir();
     }
     boolean detection() {
-        return priority.equals("detection") || priority.equals("auto") && counters!=null && counters.detection();
+        return focus().equals("detection") || priority.equals("auto") && counters!=null && counters.detection();
     }
     private int defendUntil;
 
     void prioritize(String plan) {
+        guidance="auto";
         priority = switch (plan) {
             case "auto", "detection", "research", "air", "antiair" -> plan;
             default -> throw new IllegalArgumentException(plan);

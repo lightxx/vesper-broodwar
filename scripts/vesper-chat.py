@@ -29,9 +29,12 @@ PING_TASKS = {
     "recall_my_detachment": "release",
 }
 RETREAT_TASKS = ("screen", "unscreen")
-DETACHMENT_ACTIONS = (*PING_TASKS.values(), *RETREAT_TASKS)
+EXPANSIONS = tuple("expand_" + site for site in (
+    "ping", "natural", "n", "ne", "e", "se", "s", "sw", "w", "nw", "wgas", "egas", "cancel"
+))
+DETACHMENT_ACTIONS = (*PING_TASKS.values(), *RETREAT_TASKS, *EXPANSIONS)
 ACTIONS = {
-    "guard": ["keep", "first", "second", "home", *PING_TASKS, *RETREAT_TASKS],
+    "guard": ["keep", "first", "second", "home", *PING_TASKS, *RETREAT_TASKS, *EXPANSIONS],
     "focus": ["keep", "auto", "air", "research", "detection", "antiair"],
     "maneuver": ["keep", "auto", "prepare", "ready", "delay", "attack", "regroup"],
 }
@@ -142,6 +145,22 @@ Negotiating a counterattack:
   Address teammates directly as "you".
   Never invent enemy counts, locations, or hidden bases. Missing intel proves nothing
   about other locations. Say "I'd need scouting there" if asked about unknown areas.
+Protecting a teammate's new expansion in DEFENSE:
+- For a request to help the speaker take a new mine, escort the builder or
+  protect construction, use guard=expand_SITE. This takes precedence over
+  ordinary flank defense and a stationary guard. Do not select focus or maneuver.
+- SITE is natural for their first expansion, n/ne/e/se/s/sw/w/nw for an explicit
+  compass area, wgas/egas for the western/eastern double gas exchange.
+  Example: "I'm taking the western minerals, can you cover me?" means expand_w.
+  "Gib meinem WBF Geleitschutz zur Natural" means expand_natural.
+  Use expand_ping for their marked site without a named direction. When
+  unspecified, use expand_ping to let the host ask for a mark if needed.
+  Don't guess a direction from history, team, start or typed coordinates.
+- expand_cancel ends the speaker's own expansion escort when they abandon
+  the build, release the escort or say their new base has its own defenses.
+  A status question, speculation, an enemy expansion, or simply announcing
+  plans does not request an escort. Defending an established base is different.
+  The controller checks danger and availability and writes the actual reply.
 Requests about a specific map location:
 - Decide what latest.sender is asking for in latest.text. Other players may have
   different assignments. Never copy their choice. The controller handles availability.
@@ -171,11 +190,11 @@ Don't describe movement as already happening unless the status says it is happen
 """
 
 
-def infer(message, directory):
-    prompt = ROLE + "\n" + json.dumps(message, ensure_ascii=False)
+def complete(command, prompt, directory, schema, timeout):
+    """Run one isolated request. The schema is fixed for the lifetime of this worker."""
     result = subprocess.run(
-        COMMAND, cwd=directory, input=prompt.encode("utf-8"), stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL, check=True, timeout=12,
+        command, cwd=directory, input=prompt.encode("utf-8"), stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, check=True, timeout=timeout,
     )
     answers = []
     for line in result.stdout.splitlines():
@@ -185,8 +204,14 @@ def infer(message, directory):
                 and item.get("phase") == "final_answer"):
             answers.append(json.loads(item["text"]))
     decision, = answers
-    if not isinstance(decision, dict) or decision.keys() != SCHEMA["properties"].keys():
+    if not isinstance(decision, dict) or decision.keys() != schema["properties"].keys():
         raise ValueError("Invalid response shape")
+    return decision
+
+
+def infer(message, directory):
+    prompt = ROLE + "\n" + json.dumps(message, ensure_ascii=False)
+    decision = complete(COMMAND, prompt, directory, SCHEMA, 12)
     for key, choices in ACTIONS.items():
         if decision[key] not in choices or (message["channel"] == "lobby" and decision[key] != "keep"):
             raise ValueError("Invalid game action")
@@ -196,12 +221,12 @@ def infer(message, directory):
         phase = re.search(r"\bcounterplan=([a-z]+)\b", message["status"])
         if not phase or phase[1] not in ("offered", "staging"):
             raise ValueError("No open operation")
-    if decision["guard"] in RETREAT_TASKS and (
+    if decision["guard"] in RETREAT_TASKS + EXPANSIONS and (
         message["channel"] not in ("private", "team") or "style=DEFENSE" not in message["status"]
         or "style=FULL" in message["status"]
     ):
         raise ValueError("Retreat cover unavailable")
-    if (decision["guard"] in PING_TASKS or decision["guard"] in RETREAT_TASKS) and (
+    if (decision["guard"] in PING_TASKS or decision["guard"] in RETREAT_TASKS + EXPANSIONS) and (
         decision["focus"] != "keep" or decision["maneuver"] != "keep"
     ):
         raise ValueError("Mixed detachment and global orders")
@@ -224,10 +249,55 @@ def infer(message, directory):
     return actions, reply
 
 
+FOCUS = ("auto", "research", "air", "detection", "antiair")
+POSTURE = ("balanced", "protect", "support")
+RATIONALE = r"^[A-Za-z0-9][A-Za-z0-9 .,!?'-]{2,108}[.!]$"
+ADVICE = {
+    "type": "object", "additionalProperties": False,
+    "required": ["focus", "posture", "why"],
+    "properties": {
+        "focus": {"type": "string", "enum": FOCUS},
+        "posture": {"type": "string", "enum": POSTURE},
+        "why": {"type": "string", "pattern": RATIONALE},
+    },
+}
+BRIEF = """Advise Vesper, the defensive Protoss center of a three-player Brood War team.
+Choose the next two minutes of strategic emphasis. Keep both allied flanks
+viable and share the initiative. Aim to win, never stall or make a solo rush.
+Use the team's recent sightings, Vesper's economy, losses, army composition and
+technology together. Each opponent's peak counts are separate observations,
+possibly of the same units. Zero sightings mean no recent information.
+Do not infer hidden forces. Prefer continuity unless there is a good reason.
+Choose auto for the existing mixed build, research for Storm, Templars and
+upgrades, air for Scouts, detection for Observers, antiair for Dragoons.
+Select protect to send at most four fighters on a voluntary supporting sortie,
+balanced for eight, support for twelve when teammates and reserves look strong.
+You cannot order attacks, move units or override humans. Give a short factual
+English sentence under 85 characters based on the snapshot. No promises or commands.
+"""
+
+
+def advise(body, directory):
+    command = COMMAND.copy()
+    model = os.environ.get("VESPER_ADVISOR_MODEL")
+    pos = command.index("-m")
+    if model:
+        command[pos+1] = model
+    else:
+        del command[pos:pos+2]  # Use the signed-in CLI's default model independently of chat.
+    command[command.index("--effort")+1] = "medium"
+    plan = complete(command, BRIEF + body.decode("ascii"), directory, ADVICE, 18)
+    if (plan["focus"] not in FOCUS or plan["posture"] not in POSTURE
+            or not re.fullmatch(RATIONALE, plan["why"])):
+        raise ValueError("Invalid recommendation")
+    return " ".join((plan["focus"], plan["posture"], plan["why"]))
+
+
 def main():
+    strategy = sys.argv[1:] == ["--advisor"]
     history = {}
     with tempfile.TemporaryDirectory(prefix="vesper-") as directory:
-        (Path(directory) / "shape.json").write_text(json.dumps(SCHEMA), encoding="ascii")
+        (Path(directory) / "shape.json").write_text(json.dumps(ADVICE if strategy else SCHEMA), encoding="ascii")
         for raw in sys.stdin.buffer:
             request_id = "0"
             try:
@@ -235,6 +305,9 @@ def main():
                 if not sep or not re.fullmatch(rb"[0-9]{1,10}", token):
                     raise ValueError("Invalid id")
                 request_id = token.decode("ascii")
+                if strategy:
+                    print("decide " + request_id + " " + advise(body, directory), flush=True)
+                    continue
                 channel, flank, name, status, pin, text = body.decode("utf-8").split("\t")
                 if pin not in ("none", "ambiguous", "confirmed"):
                     raise ValueError("Invalid ping state")
@@ -257,7 +330,7 @@ def main():
                 response = " ".join(["decide", request_id, *actions, reply])
             except Exception:
                 # Do not log player names, model output, chat text or CLI diagnostics.
-                print("Vesper chat request unavailable", file=sys.stderr, flush=True)
+                print("Vesper " + ("advisor" if strategy else "chat") + " request unavailable", file=sys.stderr, flush=True)
                 response = "skip " + request_id
             print(response, flush=True)
 

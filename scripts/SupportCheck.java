@@ -15,15 +15,25 @@ import org.fogofwarlabs.sc4j.scr.net.lan.LobbyTable;
 
 /** Synthetic tactical fixtures only. Each scenario gets its own offline game. */
 final class SupportCheck {
-    private enum Scenario { RAID, ALLY_IN_BLAST, EARLY_PUSH, MAJOR_PUSH, NEED_EYES, COUNCIL, RETREAT, RETREAT_MODEL, COUNTERS, FLANK }
+    private enum Scenario { RAID, ALLY_IN_BLAST, EARLY_PUSH, MAJOR_PUSH, NEED_EYES, COUNCIL, RETREAT, RETREAT_MODEL, COUNTERS, FLANK, EXPANSION, EXPANSION_MODEL, ADVISOR }
     private static boolean model;
 
-    private static void run(AllyHost h, GameData data, Scenario scenario, CouncilCheck.Test trial) throws Exception {
+    @FunctionalInterface
+    private interface Fixture {
+        void play(AllyHost h,LiveGame live,ReplayRuntime rt) throws Exception;
+    }
+
+    private static void withGame(AllyHost h,GameData data,Scenario scenario,Fixture test) throws Exception {
         var table = CheckAlly.seats(h,false);
         if (scenario==Scenario.FLANK) {
             table.type[3]=MeleeGameSetup.TYPE_HUMAN;
             table.playerId[3]=3;
             table.name[3]="Enemy";
+        }
+        if (scenario==Scenario.ADVISOR) for (int i=3;i<6;i++) {
+            table.type[i]=MeleeGameSetup.TYPE_HUMAN;
+            table.playerId[i]=i;
+            table.name[i]="Enemy"+i;
         }
         var opts = LobbyTable.createResolutionOptions(AllyHost.TVB);
         int seed = AllyStarts.choose(table,opts,h.center,CheckAlly.FIXTURE_SEED);
@@ -41,6 +51,17 @@ final class SupportCheck {
             rt.start(0);
             if (rt.getFailure()!=null) throw rt.getFailure();
             live.attachReplaySession(rt.getSession());
+            test.play(h,live,rt);
+        }
+    }
+
+    private static void run(AllyHost h, GameData data, Scenario scenario, CouncilCheck.Test trial) throws Exception {
+        withGame(h,data,scenario,(host,live,rt)->{
+            var sim=rt.getGame();
+            if (scenario==Scenario.EXPANSION || scenario==Scenario.EXPANSION_MODEL) {
+                ExpansionCheck.run(h,live,rt,scenario==Scenario.EXPANSION_MODEL);
+                return;
+            }
             if (scenario==Scenario.RETREAT || scenario==Scenario.RETREAT_MODEL) {
                 RetreatCheck.exercise(h,live,sim,scenario==Scenario.RETREAT_MODEL);
                 return;
@@ -155,7 +176,7 @@ final class SupportCheck {
             }
             CheckAlly.check(cast!=friendly && moved && engaged,"support orders "+scenario);
             System.out.println("PASS "+h.name+" "+scenario+" Storm cast="+cast+", Observer moved, Scout engaged");
-        }
+        });
     }
 
     public static void main(String[] args) throws Exception {
@@ -164,6 +185,16 @@ final class SupportCheck {
         RetreatCheck.sensor();
         try (var work=WorkService.create(WorkSettings.createDefault());
              var data=GameData.loadFrom(LocalLanGuest.INSTALL,work.getRoot().getCompute())) {
+            if (!List.of(args).contains("--retreat-only") && !List.of(args).contains("--counter-only")) {
+                AdvisorCheck.rules();
+                var pair=new AdvisorCheck();
+                withGame(new AllyHost("road",2),data,Scenario.ADVISOR,pair::control);
+                withGame(new AllyHost("road",2),data,Scenario.ADVISOR,(h,live,rt)->pair.guided(h,live,rt,model));
+                for (String key:List.of("crown","road")) run(new AllyHost(key,2),data,Scenario.EXPANSION,null);
+                if (model) for (String key:List.of("crown","road")) run(new AllyHost(key,2),data,Scenario.EXPANSION_MODEL,null);
+                ExpansionTrial.run(data);
+                if (List.of(args).contains("--expansion-only")) return;
+            }
             if (!List.of(args).contains("--retreat-only")) {
                 CounterCheck.evidence();
                 for (String key:List.of("crown","road")) {

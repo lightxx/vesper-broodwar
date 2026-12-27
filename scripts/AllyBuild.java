@@ -180,7 +180,7 @@ final class AllyBuild {
     // Invest before a third Gateway when safe. After the first branch,
     // require a larger home guard before opening the next one.
     private int nextProject(int ground) {
-        boolean air = e.priority().equals("air"), science = e.priority().equals("research");
+        boolean air = e.focus().equals("air"), science = e.focus().equals("research");
         if (air && wanted(PROTOSS_STARGATE)) return PROTOSS_STARGATE;
         if (science && wanted(PROTOSS_CITADEL_OF_ADUN)) return PROTOSS_CITADEL_OF_ADUN;
         if (science && e.ready[PROTOSS_CITADEL_OF_ADUN]>0 && wanted(PROTOSS_TEMPLAR_ARCHIVES))
@@ -215,7 +215,7 @@ final class AllyBuild {
     }
 
     private boolean develop(int ground) {
-        boolean air = e.priority().equals("air"), science = e.priority().equals("research");
+        boolean air = e.focus().equals("air"), science = e.focus().equals("research");
         boolean detection = e.detection();
         if (air && specialist(PROTOSS_STARGATE,PROTOSS_SCOUT,5)) return true;
         if (e.ready[PROTOSS_OBSERVATORY]>0 && specialist(PROTOSS_ROBOTICS_FACILITY,PROTOSS_OBSERVER,detection?3:2)) return true;

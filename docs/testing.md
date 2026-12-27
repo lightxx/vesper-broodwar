@@ -30,6 +30,32 @@ The capped matches both reached 18,000 frames with verified replays. The solver 
 
 The opening test uses a fixed initial seed of 2001 so its timing assertions are repeatable. This is a specific scenario. In alternate Crown openings, a raid diverted the first defender before the waypoint check (initial seed 314159), and both idle allies were eliminated before Dragoon range completed (1001). To investigate an alternate opening, set `JAVA_TOOL_OPTIONS=-Dvesper.fixtureSeed=314159` for the check command. A timing assertion can fail under that pressure.
 
+## Expansion escorts and strategy
+
+```sh
+./scripts/check-ally.sh --expansion-only
+./scripts/check-ally.sh --expansion-only --model-chat
+```
+
+The first command runs locally. The second uses the signed-in Codex account for synthetic English and German requests and a separate strategy review. The live checks exercise a named natural on The Sunken Crown and a pinged mine on The Glass Road, then ask for status and release the escort by whisper.
+
+**Mine selection.** The checks cover 184 mineral patches at 26 expansion sites, six on Crown and twenty on Road. Both allied flanks have routes to each site. Tests also cover fog, occupancy, ambiguous or stale marks, sender checks, private reports and cancellation before the dispatch reply arrives.
+
+**Construction.** Seven scenarios per map use staged forces at the northwest natural, a Terran worker and enough minerals for one Command Center. The simulated ally issues normal move and build orders. SC4J runs the movement, construction, combat and cancellation. The table shows frames at Fastest, about 42 ms each. Arrival means the SCV is within four build tiles. Completion means the Command Center is ready.
+
+| Map | SCV arrival alone | With guards | Completion alone | With guards | Guards home after handoff |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| The Sunken Crown | 371 | 370 | 2484 | 2484 | 3504 |
+| The Glass Road | 375 | 380 | 2485 | 2484 | 3552 |
+
+All 14 trials passed. On each map, a spare Observer reached scouting range at frame 312. The four guards beat two Zerglings and stayed for the handoff. Against twelve, Vesper warned the builder and withdrew. A canceled build refunded 300 minerals. A private release and a home raid each brought the escort back. The tests verify the return of the surviving guards and Observer by position. The real two-client LAN check and construction with a Probe or Drone remain open.
+
+**Strategy.** Two runs use the same opening on The Glass Road. An allied Observer reveals nine staged Wraiths away from home. The control uses local decisions alone. The comparison allows one review, then lets it expire. The offline test supplies a recorded preference for Dragoons and a limit of four fighters for voluntary support. The live test lets Codex choose freely.
+
+In a live model run, Codex picked the same plan while the simulation continued. By frame 14,400 Vesper had completed **14 Dragoons and 10 Zealots** with advice, compared with **11 Dragoons and 13 Zealots** in the control. Both had two bases, 30 Probes and Psionic Storm. This checks that advice changes production. Win rate, tactical success and LAN latency need separate measurements. Other model runs can make different choices.
+
+The suite checks that human orders and emergencies override advice, and that stale replies and unsupported choices are discarded. Search host logs for `ESCORT_START`, `ESCORT_RECALL`, `ESCORT_END` and `VESPER_ADVISOR`.
+
 ## Adapting to opponents
 
 Run the focused checks or include synthetic English and German conversations through the configured model. The latter uses the host’s Codex account.
@@ -163,7 +189,7 @@ All four completed Storm research. Both Crown games ended with zero casts. Havin
 
 ## Live chat and LAN checks
 
-`./scripts/check-ally.sh --model-chat` sends synthetic conversation tests through the host’s configured Codex CLI. It can use account quota and is sensitive to model availability and interpretation. See the [chat privacy notes](../README.md#what-leaves-the-machine) before running it.
+`./scripts/check-ally.sh --model-chat` sends synthetic conversation tests and a strategy review through the host’s configured Codex CLI. It can use account quota and is sensitive to model availability and interpretation. See the [chat privacy notes](../README.md#what-leaves-the-machine) before running it.
 
 The remaining native-client test needs two people on the LAN. Let each mark a different bridge, ask Vesper to identify the location and then request separate assignments. Check that the right player gets each private reply, that both clients see a team warning ping and that canceling one assignment leaves the other active. Repeat on the second map.
 

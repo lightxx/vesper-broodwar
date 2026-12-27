@@ -15,6 +15,9 @@ echo "Vesper defends and develops Protoss tech. Mention Vesper naturally or whis
 echo "Live chat uses your signed-in Codex account for addressed messages, names and game status."
 read -r -p "Live conversation? [y/N] " chat
 case "${chat:-n}" in y|Y|yes|Yes) set -- --live-chat ;; n|N|no|No) set -- ;; *) echo "Choose y or n."; exit 2 ;; esac
+echo "Optional strategy reviews send game counts to Codex about every two minutes and use account quota."
+read -r -p "Enable Codex strategy advice? [y/N] " advisor
+case "${advisor:-n}" in y|Y|yes|Yes) set -- "$@" --advisor ;; n|N|no|No) ;; *) echo "Choose y or n."; exit 2 ;; esac
 echo "Each player should join Vesper via Local Area Network and select a race."
 echo "This LAN lobby is discoverable on the local network. Close with Control-C."
 exec ./host-ally.sh "$key" "${people:-2}" "$@"

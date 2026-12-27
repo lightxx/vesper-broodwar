@@ -19,7 +19,7 @@ import org.fogofwarlabs.sc4j.scr.game.state.*;
 import org.fogofwarlabs.sc4j.scr.net.lan.*;
 import org.fogofwarlabs.sc4j.scr.net.room.*;
 
-/** Headless Brood War LAN host for the two six-player maps. Optional chat runs separately. */
+/** Headless Brood War LAN host for the two six-player maps. Optional chat and strategy run separately. */
 public final class AllyHost implements LocalLanGuest.Controller {
     // Top vs Bottom game options with three home slots.
     static final RoomGameOptions TVB = RoomGameOptions.parse(HexFormat.of().parseHex(
@@ -35,12 +35,20 @@ public final class AllyHost implements LocalLanGuest.Controller {
     private final java.util.concurrent.atomic.AtomicReference<String> pendingMode =
         new java.util.concurrent.atomic.AtomicReference<>();
     private AllyRadio radio;
-    private boolean conversation, modelChat;
+    private boolean conversation, modelChat, strategy;
+    AllyAdvisor advisor() { return tactics.advisor; }
+    boolean escorting() { return tactics.escorting(); }
+    int expansionVersion() { return tactics.expansionVersion(); }
+    String expansionStatus(boolean whisper,int net) { return tactics.expansionStatus(whisper,net); }
+    String expansionOrder(LiveGame live,Game sim,int slot,boolean whisper,String site,AllyPings.Mark mark) {
+        return tactics.expansionOrder(live,sim,slot,whisper,site,mark,site.equals("cancel"));
+    }
     private int nextCounterNote;
     String situation() { return teamState()+posts.publicStatus(); }
     String teamState() {
         return tactics.situation()+", style="+style+", priority="+economy.priority()
-                +", defense emergency="+economy.defending();
+                +", defense emergency="+economy.defending()
+                +(tactics.advisor==null ? "" : tactics.advisor.context());
     }
     boolean covering() { return tactics.covering(); }
     int coverVersion() { return tactics.coverVersion(); }
@@ -83,6 +91,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
         center = AllyStarts.center(scenario);
         tactics = new AllyTactics(scenario,style);
         posts=tactics.posts;
+        if (style==AllyStyle.DEFENSE) tactics.advisor=new AllyAdvisor();
     }
 
     static void log(String s) { LocalLanGuest.report(s); }
@@ -91,12 +100,14 @@ public final class AllyHost implements LocalLanGuest.Controller {
         var options = new ArrayList<>(Arrays.asList(args));
         boolean chat = options.remove("--live-chat"), operator = options.remove("--operator-chat");
         if (chat && operator) throw new IllegalArgumentException("Only one chat operator can be active");
-        boolean full = options.remove("--full");
+        boolean full = options.remove("--full"), advisor=options.remove("--advisor");
+        if (full && advisor) throw new IllegalArgumentException("--advisor requires defensive play");
         args = options.toArray(String[]::new);
-        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("crown|road 1|2 [test-frames] [--live-chat] [--full]");
+        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("crown|road 1|2 [test-frames] [--live-chat] [--advisor | --full]");
         var host = new AllyHost(args[0], Integer.parseInt(args[1]),full ? AllyStyle.FULL : AllyStyle.DEFENSE);
         int frames = args.length == 3 ? Integer.parseInt(args[2]) : Integer.MAX_VALUE;
         if (frames < 1) throw new IllegalArgumentException("Frame limit must be positive");
+        host.strategy=advisor;
         host.modelChat = chat;
         host.conversation = chat || operator;
         host.run(frames);
@@ -153,9 +164,32 @@ public final class AllyHost implements LocalLanGuest.Controller {
                 listenForPlans();
                 waitForStart(client, lobby);
                 radio.finishLobby();
-                LocalLanGuest.runMatch(client, lobby, data, map, frames, this);
+                try (var advice=strategy ? startAdvisor() : null) {
+                    LocalLanGuest.runMatch(client, lobby, data, map, frames, this);
+                }
             }
         }
+    }
+
+    private AllyMind startAdvisor() {
+        try {
+            var worker=new AllyMind(tactics.advisor);
+            log("Codex strategy enabled. Anonymous summaries only, at most once per two game minutes.");
+            return worker;
+        } catch (IOException unavailable) {
+            log("Strategy worker unavailable. Playing with local decisions.");
+            return null;
+        }
+    }
+
+    private String review(Game sim,int slot,int frame) {
+        if (tactics.advisor==null || frame%24!=0) return null;
+        var pt=sim.getPlayerTable();
+        var scores=pt.getUnitAccounting().getScores();
+        int losses=scores.getDeaths(slot,PROTOSS_ZEALOT)+scores.getDeaths(slot,PROTOSS_DRAGOON)
+                +scores.getDeaths(slot,PROTOSS_SCOUT)+scores.getDeaths(slot,PROTOSS_HIGH_TEMPLAR);
+        return tactics.advisor.tick(frame,tactics.canAdvise(),economy,
+                pt.requirePlayer(slot).getGatheredMinerals(),losses,()->AllyRadio.status(sim,slot));
     }
 
     void attachRadio(AllyRadio channel,boolean chat) {
@@ -167,6 +201,8 @@ public final class AllyHost implements LocalLanGuest.Controller {
     // Called only on the game thread after the sender, ID and channel have been rechecked.
     boolean applyDecision(String guard,String focus,String maneuver) {
         if (guard.equals("second") && guests!=2 || style==AllyStyle.FULL && !focus.equals("keep")) return false;
+        if (tactics.advisor!=null && (!guard.equals("keep") || !focus.equals("keep") || !maneuver.equals("keep")))
+            tactics.advisor.clear(economy);
         if (!guard.equals("keep")) plan(guard);
         if (!focus.equals("keep")) {
             economy.prioritize(focus);
@@ -205,6 +241,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
                 String line = input.nextLine();
                 if (line.isBlank()) continue;
                 if (line.equals("status")) { statRequested = true; continue; }
+                if (tactics.advisor!=null && tactics.advisor.guide(line)) continue;
                 if (!plan(line) && (!conversation || !(radio.queue(line) || !modelChat && radio.decision(line))))
                     log("Unknown instruction or invalid reply. Maximum 78 UTF-8 bytes.");
             }
@@ -334,7 +371,8 @@ public final class AllyHost implements LocalLanGuest.Controller {
         if (radio!=null) radio.tick(live,sim,this);
         if (statRequested) {
             statRequested=false;
-            log("VESPER_STATUS frame="+f+" "+AllyRadio.status(sim,slot)+" "+situation());
+            log("VESPER_STATUS frame="+f+" "+AllyRadio.status(sim,slot)+" "+situation()
+                    +(tactics.advisor==null ? "" : " "+tactics.advisor.sightings()));
         }
         String mode=pendingMode.getAndSet(null);
         if (mode!=null) {
@@ -358,6 +396,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
             log("VESPER_PROPOSAL frame="+f+" "+line);
             return true;
         });
+        String guidance=review(sim,slot,f);
         String distress = tactics.takeDistress();
         if (distress!=null && radio!=null && radio.tellTeam(live,sim,distress))
             log("VESPER_HELP frame="+f+" "+distress);
@@ -387,11 +426,14 @@ public final class AllyHost implements LocalLanGuest.Controller {
         if (warning!=null || distress!=null || push!=null) nextCounterNote=f+96;
         if (radio!=null && f>=nextCounterNote) {
             String note=tactics.counterReport(f,economy.priority());
+            if (note==null && guidance!=null) note=guidance;
             if (note!=null && radio.tellTeam(live,sim,note)) {
-                log("VESPER_COUNTER frame="+f+" "+note);
+                log((note.equals(guidance) ? "VESPER_STRATEGY" : "VESPER_COUNTER")+" frame="+f+" "+note);
                 nextCounterNote=f+96;
             }
         }
+        if (radio!=null) for (var notice=tactics.expansionNotice();notice!=null;notice=tactics.expansionNotice())
+            radio.report(live,sim,notice);
         if (radio!=null) for (var notice=tactics.coverNotice();notice!=null;notice=tactics.coverNotice())
             radio.report(live,sim,notice);
         if (radio!=null) for (var notice=posts.poll();notice!=null;notice=posts.poll())
