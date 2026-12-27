@@ -11,12 +11,13 @@ import static org.fogofwarlabs.sc4j.scr.content.ScrUnitIds.*;
 
 /** One match, one operator. Game messages travel through SC4J's chat channel, separate from turns. */
 final class AllyRadio {
-    private record Request(int sender, boolean whisper, int frame, int proposal, AllyPings.Mark mark) {}
+    private record Request(int sender, boolean whisper, int frame, int proposal, int ticket, AllyPings.Mark mark) {}
     private record Decision(String guard, String focus, String maneuver) {}
     private record Reply(int id, String line, Decision plan) {}
     private final Map<Integer,Request> requests = new LinkedHashMap<>();
     private final ArrayBlockingQueue<Reply> replies = new ArrayBlockingQueue<>(16);
     final AllyPings pings=new AllyPings();
+    private final int[] lastReadiness=new int[8];
     private final int[] lastPostDecision=new int[8];
     private final ScrGameChat chat;
     private final Consumer<String> operator;
@@ -35,7 +36,7 @@ final class AllyRadio {
         if (parts.length!=6 || !parts[0].equals("decide") || !parts[1].matches("[1-9][0-9]{0,7}")
                 || !Set.of("keep","first","second","home","watch","post","release").contains(parts[2])
                 || !Set.of("keep","auto","air","research","detection").contains(parts[3])
-                || !Set.of("keep","auto","attack","regroup","prepare").contains(parts[4])
+                || !Set.of("keep","auto","attack","regroup","prepare","ready","delay").contains(parts[4])
                 || !clean(parts[5]) || parts[5].getBytes(StandardCharsets.UTF_8).length>78) return false;
         // A location request cannot also trigger a global attack or production change.
         if (AllyPosts.action(parts[2]) && (!parts[3].equals("keep") || !parts[4].equals("keep"))) return false;
@@ -115,6 +116,7 @@ final class AllyRadio {
         if (m!=pings.recent(q.sender,sim.getCurrentFrame()))
             return "Your ping changed or expired. Please mark it and ask again.";
         if (m.ambiguous()) return "I saw two spots. Ping the one you mean and ask again?";
+        if (action.equals("post") && host.reserved()) return "My ground troops are committed. Ask me again after we regroup.";
         return host.posts.assign(sim,m,q.whisper,action);
     }
 
@@ -201,7 +203,7 @@ final class AllyRadio {
             if (requests.size()>=16) continue;
             int id=++serial;
             var mark=pings.recent(net,frame);
-            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),mark));
+            requests.put(id,new Request(net,privateLine,frame,host.proposalId(),host.launchTicket(),mark));
             String name=slots.get(slot).getName();
             if (!clean(name)) name="ally";
             String channel=privateLine?"private":"team", flank=slot==first?"first":"second";
@@ -227,8 +229,9 @@ final class AllyRadio {
                 var p=reply.plan;
                 // A delayed approval for an expired or vetoed objective must
                 // never become a generic attack or commit to a different site.
-                if ((p.maneuver.equals("attack") || p.maneuver.equals("prepare"))
-                        && q.proposal!=host.proposalId()) {
+                boolean checkIn=p.maneuver.equals("ready") || p.maneuver.equals("delay");
+                if ((!p.maneuver.equals("keep") && q.proposal!=host.proposalId())
+                        || checkIn && (q.proposal==0 || reply.id<=lastReadiness[q.sender])) {
                     event("VESPER_EXPIRED "+reply.id+" proposal");
                     continue;
                 }
@@ -237,6 +240,11 @@ final class AllyRadio {
                     // confirmed turn at request time, never from chat or generated text.
                     response=handlePost(host,sim,q,reply.id,p.guard);
                     if (response==null) continue;
+                } else if (q.proposal!=0 && (checkIn || p.maneuver.equals("attack") || p.maneuver.equals("prepare"))) {
+                    response=host.operationOrder(live.findSlot(q.sender),p.maneuver,frame,q.ticket);
+                    if (response==null) continue;
+                    if (checkIn) lastReadiness[q.sender]=reply.id;
+                    host.applyDecision(p.guard,p.focus,"keep");
                 } else if (!host.applyDecision(p.guard,p.focus,p.maneuver)) {
                     event("VESPER_DECLINED "+reply.id);
                     continue;

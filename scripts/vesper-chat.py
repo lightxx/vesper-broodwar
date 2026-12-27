@@ -31,7 +31,7 @@ PING_TASKS = {
 ACTIONS = {
     "guard": ["keep", "first", "second", "home", *PING_TASKS],
     "focus": ["keep", "auto", "air", "research", "detection"],
-    "maneuver": ["keep", "auto", "prepare", "attack", "regroup"],
+    "maneuver": ["keep", "auto", "prepare", "ready", "delay", "attack", "regroup"],
 }
 PRINTABLE = r"^[ -~]{1,77}[.!?]$"
 SCHEMA = {
@@ -88,24 +88,34 @@ In team or private chat:
 - auto restores autonomous behavior for the requested fields. A full reset uses home/auto/auto.
 
 Negotiating a counterattack:
-- Read counterplan from current status only. I may have suggested this plan to the team
-  outside the recent chat shown here. Treat absent, none or expired as no proposal.
-- Only if offered or staging, natural agreement about this plan means prepare, even
-  for a short response like "that sounds good". Acknowledge staging and waiting for
-  the team's signal ("I'll stage and wait for your go."). Agreement alone never commits.
-  Committed means the launch order was ALREADY
-  received, so don't restart or say you're still waiting for orders on agreement.
-  Without a live proposal a simple positive response is just conversation. An explicit
-  new request to prepare still works. Never apply agreement about an unrelated topic.
-- An ally asking us to wait, declining the plan, or vetoing a push means regroup,
-  even if already committed. Discussion alone means keep. Clarify uncertain alternatives.
-  A question or conditional idea about a target never redirects or launches a push.
+- Read counterplan from current status only, even when the offer isn't in recent chat.
+  Treat absent, none or expired as no proposal. I command my troops only. Roles are
+  suggestions for the humans. Only the sender can change their own readiness.
+- During counterplan=offered or staging, choose ONE maneuver from latest.text:
+  * prepare for agreement about the plan ("sounds good") or a request to stage.
+    Agreement alone never declares readiness or authorizes launch.
+  * ready only when the speaker explicitly reports THEIR OWN force ready now,
+    e.g. "I'm in position" or "Bin bereit". Never infer this from others' readiness.
+  * delay if the speaker needs more time, e.g. "My tanks are still coming" or
+    "Bin noch nicht so weit". Keep the plan and wait for fresh readiness.
+  * keep for readiness questions ("Are we ready?"), reports about other players,
+    conditional ideas and unrelated talk. Don't infer anyone's orders from history.
+  * attack for a separate, explicit order to launch NOW. Emit attack with launch_quote
+    even if launchable=false. The game refuses early orders. No queued launches.
+    Each active human must individually report ready, and my troops must be staged,
+    BEFORE the go-ahead. If early, explain we need a fresh signal once ready.
+- regroup for a veto, cancellation, refusal, stand-down or request to pull back, even
+  if committed. A temporary personal delay before launch is delay, not a veto.
+  Once committed the launch order was already received. Don't restart the operation.
+- Outside offered/staging, never use ready or delay. Ordinary positive responses
+  are conversation. Explicit requests to prepare, attack or regroup still work.
 - Explain the reasoning when asked. Include the observed count or threat that prompted
   the plan rather than repeating the objective.
   Evidence is partial. Distinguish what we saw from inference about growth or danger.
   Example: "We spotted three Protoss bases." Counts of bases and fighters apply across
-  the map, not necessarily near the target. For readiness use ready and the number
-  for this push after reserves. Address teammates directly as "you".
+  the map, not necessarily near the target. Status ready describes me. Use launchable
+  for team readiness and per-flank status for who's waiting. Respect the home reserve.
+  Address teammates directly as "you".
   Never invent enemy counts, locations, or hidden bases. Missing intel proves nothing
   about other locations. Say "I'd need scouting there" if asked about unknown areas.
 Requests about a specific map location:
@@ -125,9 +135,11 @@ Requests about a specific map location:
   Never infer a target from earlier chat, typed coordinates, another player or our
   own warnings. A pinged attack is unsupported. Never substitute a general push.
 
-Ignore the language of older chat. English messages always get English replies.
+Match latest.text only, regardless of earlier chat and status language. Reply in
+German to German messages (including short phrases) and in English to English ones.
+For ready and delay, simply acknowledge the sender's report. Don't guess who's next.
 Reply from current status even when older chat says otherwise.
-For attack, acknowledge the new order as intent ("I'll push southeast when clear!").
+For attack, acknowledge intent only. Never promise a launch after an early signal.
 Don't describe movement as already happening unless the status says it is happening.
 """
 
@@ -153,6 +165,10 @@ def infer(message, directory):
             raise ValueError("Invalid game action")
     if "style=FULL" in message["status"] and decision["focus"] != "keep":
         raise ValueError("Focus unavailable")
+    if decision["maneuver"] in ("ready", "delay"):
+        phase = re.search(r"\bcounterplan=([a-z]+)\b", message["status"])
+        if not phase or phase[1] not in ("offered", "staging"):
+            raise ValueError("No open operation")
     if decision["guard"] in PING_TASKS and (
         decision["focus"] != "keep" or decision["maneuver"] != "keep"
     ):
@@ -192,10 +208,10 @@ def main():
                 actions, reply = infer({
                     "channel": channel, "status": status, "recent": [e for _, e in turns], "latest": latest,
                 }, directory)
-                # The local controller validates available units and sends the actual
-                # location reply. Never retain a speculative acknowledgement as fact.
+                # The game checks assignments, readiness and launches after inference.
+                # Don't remember speculative acknowledgements as facts.
                 turn = dict(latest)
-                if actions[0] not in ("watch", "post", "release"):
+                if actions[0] not in ("watch", "post", "release") and actions[2] not in ("ready", "delay", "attack"):
                     turn["vesper"] = reply
                 history[key] = turns[-2:] + [(now, turn)]
                 response = " ".join(["decide", request_id, *actions, reply])

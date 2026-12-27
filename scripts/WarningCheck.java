@@ -81,7 +81,7 @@ final class WarningCheck {
         System.out.println("PASS passing troops, retreats, fog gap, close contact, cooldown, other flank and rearming");
     }
 
-    private static void collectPings(LiveGame live,List<byte[]> pings) {
+    static void collectPings(LiveGame live,List<byte[]> pings) {
         // Drain this offline turn each scan so synthetic economy orders cannot fill the buffer.
         byte[] turn=live.getOutgoingTurn().send();
         int walked=ReplayCommandUtils.walk(turn,0,turn.length,(bytes,offset,length) -> {

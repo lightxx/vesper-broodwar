@@ -163,7 +163,7 @@ final class AllyBenchmark {
         System.out.println("Starting " + id);
         var bot = new AllyEconomy(style);
         var tactics = new AllyTactics(scenario,style);
-        if (discussion) tactics.enableDiscussion();
+        if (discussion && race.equals("team")) tactics.simulateDiscussion();
         int offered=0;
         if (plan.equals("prepare")) {
             bot.prepare(true);
@@ -224,7 +224,7 @@ final class AllyBenchmark {
                 tactics.tick(live,sim);
                 // Offline teammates exercise the same staging and release path as chat.
                 if (discussion) {
-                    if (tactics.propose(frames,line -> {
+                    if (tactics.propose(sim,frames,line -> {
                         System.out.println("PROPOSAL frame="+sim.getCurrentFrame()+" "+line);
                         return true;
                     })) {
@@ -232,17 +232,22 @@ final class AllyBenchmark {
                         System.out.println(tactics.situation());
                     }
                     if (tactics.proposalId()!=0 && frames==offered+120) {
-                        tactics.prepareOffensive();
+                        tactics.operationOrder(1,"prepare",frames,0);
                         System.out.println("SIMULATED staging frame="+frames);
                     }
-                    if (tactics.proposalId()!=0 && frames==offered+720) {
-                        tactics.direct("attack");
+                    if (tactics.proposalId()!=0 && frames==offered+240) tactics.operationOrder(1,"ready",frames,0);
+                    if (tactics.proposalId()!=0 && frames==offered+480) tactics.operationOrder(2,"ready",frames,0);
+                    if (tactics.launchTicket()!=0 && frames>=offered+720) {
+                        tactics.operationOrder(1,"attack",frames,tactics.launchTicket());
                         System.out.println("SIMULATED go frame="+frames);
                     }
                     bot.prepare(tactics.preparing());
                 }
                 String push=tactics.takePushCall();
-                if (push!=null) System.out.println("TEAM frame="+frames+" "+push);
+                if (push!=null) {
+                    tactics.timingSent(frames,true);
+                    System.out.println("TEAM frame="+frames+" "+push);
+                }
                 String warning=tactics.takeDistress();
                 if (warning!=null) {
                     System.out.printf("HELP %s frame=%d %s%n",id,frames,warning);

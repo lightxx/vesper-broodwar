@@ -30,6 +30,27 @@ The capped matches both reached 18,000 frames with verified replays. The solver 
 
 The opening test uses a fixed initial seed of 2001 so its timing assertions are repeatable. This is a specific scenario. In alternate Crown openings, a raid diverted the first defender before the waypoint check (initial seed 314159), and both idle allies were eliminated before Dragoon range completed (1001). To investigate an alternate opening, set `JAVA_TOOL_OPTIONS=-Dvesper.fixtureSeed=314159` for the check command. A timing assertion can fail under that pressure.
 
+## Coordinated arrivals
+
+The controlled test moves two groups of three units toward the same friendly start in SC4J. First they leave together. Then the faster group waits for the estimated difference in travel time, rounded up to the next tactical scan. The test measures when two of the three units actually enter an eight-tile radius. It samples every frame for the comparison and separately checks the controller’s 24-frame arrival sampling.
+
+| Map | Groups | Simultaneous departure | Timed departure |
+| --- | --- | ---: | ---: |
+| The Glass Road | Dragoons and Scouts | 14.45 s | 0.34 s |
+| The Sunken Crown | Dragoons and Scouts | 18.48 s | 0.34 s |
+| The Glass Road | Carriers and Scouts | 13.57 s | 0.55 s |
+| The Sunken Crown | Carriers and Scouts | 9.32 s | 0.76 s |
+
+The times are **arrival gaps** at Fastest, using 42 ms per frame. Carriers appear only in the timing fixture. The comparison isolates movement on clear routes. It cannot establish how closely three armies will arrive in combat.
+
+The operation checks cover independent readiness, a late ally, a retracted signal, a stale launch, silence, a disappearing target, a stalled march, a raid at home, a failed timing announcement, cancellation and both native ping coordinates. A one-guest fixture verifies missing sight, a late observed arrival and an independently tracked return. The optional model check sends English and German messages from different simulated players. It includes a go-ahead that must be refused.
+
+For live review, look for `OP_TIMING`, `OP_ARRIVAL`, `OP_SPREAD`, `OP_END` and `OP_RETURN` in the host log. Seat 0 is Vesper, seats 1 and 2 are the flanks. Match the operation ID across events. An observed arrival requires a majority of the tracked column within eight tiles. Vesper counts her surviving strike force. The team spread is only available when every participating column has been seen arriving. An absent observation remains unknown.
+
+Two capped 3v3 trials used computer teammates on The Glass Road (2114) and The Sunken Crown (2021). Each replay verified through 38,000 frames. The harness simulated agreement, individual readiness and the final go. Computer allies kept control of their own movements. Vesper called off the first attack on each map as the force thinned and regrouped. Neither trial established a full team arrival spread or a match winner.
+
+Reproduce with `./scripts/check-ally.sh` and `./scripts/benchmark-ally.sh all team 2001 38000 --discuss`. Add `--model-chat` to the check command to exercise the external conversation worker. The next LAN test should confirm that two native clients see both pings, can each report a delay and can follow the timing call under real network conditions.
+
 ## More matchups
 
 ```sh

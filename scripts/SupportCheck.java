@@ -18,7 +18,7 @@ final class SupportCheck {
     private enum Scenario { RAID, ALLY_IN_BLAST, EARLY_PUSH, MAJOR_PUSH, NEED_EYES, COUNCIL }
     private static boolean model;
 
-    private static void run(AllyHost h, GameData data, Scenario scenario) throws Exception {
+    private static void run(AllyHost h, GameData data, Scenario scenario, CouncilCheck.Test trial) throws Exception {
         var table = CheckAlly.seats(h,false);
         var opts = LobbyTable.createResolutionOptions(AllyHost.TVB);
         int seed = AllyStarts.choose(table,opts,h.center,CheckAlly.FIXTURE_SEED);
@@ -36,7 +36,11 @@ final class SupportCheck {
             rt.start(0);
             if (rt.getFailure()!=null) throw rt.getFailure();
             live.attachReplaySession(rt.getSession());
-            if (scenario==Scenario.COUNCIL) { CouncilCheck.exercise(h,live,sim,model && h.center==0); return; }
+            if (scenario==Scenario.COUNCIL) {
+                if (trial==CouncilCheck.Test.ORDER) RouteCheck.check(h,sim);
+                CouncilCheck.exercise(h,live,sim,trial);
+                return;
+            }
             int me=h.center;
             var home=sim.getUnitSystem().getUnitPool().getUnit(AllyBenchmark.initialNexus(sim,me)).getSpriteOrNull();
             int x=home.getX()+192, y=home.getY()+64;
@@ -141,13 +145,18 @@ final class SupportCheck {
         CouncilCheck.intel();
         try (var work=WorkService.create(WorkSettings.createDefault());
              var data=GameData.loadFrom(LocalLanGuest.INSTALL,work.getRoot().getCompute())) {
+            ArrivalCheck.run(data);
             WarningCheck.run(data,model);
             PingInputCheck.run(data);
             PingMapCheck.run(data);
             PingCheck.run(data,model);
             for (String key:List.of("crown","road")) {
                 var host=new AllyHost(key,2);
-                for (Scenario scenario:Scenario.values()) run(host,data,scenario);
+                for (Scenario scenario:Scenario.values()) if (scenario!=Scenario.COUNCIL) run(host,data,scenario,null);
+                for (var test:CouncilCheck.Test.values()) {
+                    if (test==CouncilCheck.Test.MODEL && (!model || !key.equals("road"))) continue;
+                    run(new AllyHost(key,2),data,Scenario.COUNCIL,test);
+                }
             }
         }
     }

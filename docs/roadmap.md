@@ -15,9 +15,12 @@ The current build hosts LAN games, plays Protoss, supports natural-language requ
 
 ## 2. Coordinate an operation
 
-Extend the existing proposal and go-ahead exchange with a rally point, team roles, a reserve and per-player readiness. Estimate travel from observed positions. Update or abort a plan when the target disappears or home comes under attack.
+**Implemented and tested headlessly. Native-client playtest pending.**
 
-**Measure** the arrival spread against simply leaving together. Include a late ally, silence, a veto and an interrupted route.
+- [x] Agree on a scouted target, rally and roles. Track readiness separately for each human.
+- [x] Stage a strike force, leave a reserve and announce staggered departures only after a fresh go-ahead.
+- [x] Check [arrival gaps](testing.md#coordinated-arrivals), blocked routes, lost targets, vetoes and interruptions at home.
+- [ ] Verify timing and both map pings with two native clients in a LAN game.
 
 ## 3. Cover a retreat
 

@@ -41,6 +41,14 @@ public final class AllyHost implements LocalLanGuest.Controller {
         return tactics.situation()+", style="+style+", priority="+economy.priority()
                 +", defense emergency="+economy.defending();
     }
+    boolean reserved() { return tactics.reserved(); }
+    int launchTicket() { return tactics.launchTicket(); }
+    String operationOrder(int slot,String action,int frame,int ticket) {
+        int seat=slot==(center+5)%6 ? 1 : slot==(center+1)%6 ? 2 : 0;
+        String answer=tactics.operationOrder(seat,action,frame,ticket);
+        if (answer!=null) economy.prepare(tactics.preparing());
+        return answer;
+    }
     int proposalId() { return tactics.proposalId(); }
     final int center, guests;
     final Path map;
@@ -335,7 +343,7 @@ public final class AllyHost implements LocalLanGuest.Controller {
         economy.tick(live, sim);
         tactics.tick(live, sim);
         economy.prepare(tactics.preparing());
-        if (radio!=null && conversation) tactics.propose(f,line -> {
+        if (radio!=null && conversation) tactics.propose(sim,f,line -> {
             if (!radio.tellTeam(live,sim,line)) return false;
             log("VESPER_PROPOSAL frame="+f+" "+line);
             return true;
@@ -354,8 +362,17 @@ public final class AllyHost implements LocalLanGuest.Controller {
             }
         }
         String push = tactics.takePushCall();
-        if (push!=null && radio!=null && radio.tellTeam(live,sim,push))
-            log("VESPER_PUSH frame="+f+" "+push);
+        if (push!=null) {
+            boolean sent=radio!=null && radio.tellTeam(live,sim,push);
+            tactics.timingSent(f,sent);
+            if (sent) log("VESPER_PUSH frame="+f+" "+push);
+        }
+        var mark=tactics.takeOperationPing();
+        if (mark!=null && warning==null && radio!=null) {
+            boolean ping=live.submit(ReplayCommandIds.MINIMAP_PING,
+                    ReplayCommandCodecs.encode(ReplayCommandCodecs.MINIMAP_PING,mark));
+            log("VESPER_OPERATION_PING frame="+f+" sent="+ping);
+        }
         if (radio!=null) for (var notice=posts.poll();notice!=null;notice=posts.poll())
             radio.report(live,sim,notice);
         return true;

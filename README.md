@@ -12,7 +12,7 @@ With optional live chat, you can ping a crossing and ask **“Vesper, can you ke
 
 - **Builds and expands.** She trains Probes, takes gas, establishes a second mineral line and fields Zealots and Dragoons. Her defensive build develops Observers, High Templars with Psionic Storm and Scouts. A raid can interrupt research spending.
 - **Looks out for the team.** When a visible group closes on a friendly base, she can alert allies and ping the threatened location. She calls for help when units from multiple opponents converge on her economy.
-- **Discusses a counterattack.** In defensive play with live chat, she can propose hitting a growing opponent based on scouted bases and forces. Agreeing to prepare lets her stage troops. A separate go-ahead launches the joint attack.
+- **Discusses a counterattack.** In defensive play with live chat, she can propose hitting a growing opponent based on scouted bases and forces. She pings the rally and checks each flank’s readiness. After a separate go-ahead she marks the target and calls timed departures.
 - **Reviews the game.** The host saves a replay when possible and runs an offline review with combat statistics, economic milestones and moments worth revisiting.
 
 The core runs headlessly through [SC4J](https://github.com/fogofwarlabs/sc4j) and [its SCR module](https://github.com/fogofwarlabs/sc4j-scr). Vesper occupies her own player slot. She needs no game window, screen capture, cursor control or model calls to play.
@@ -71,9 +71,25 @@ In a match on Mac, press **Control+Return** and check for **To Allies**. Mention
 | “Could you get us some air support, Vesper?” | She moves Stargate production forward. |
 | “Vesper, what did you see near their expansion?” | She answers from the available scouting context. |
 | “Vesper, get ready, but wait for us.” | She prepares a force and reports readiness. |
-| “Vesper, let’s go now.” | She can commit the staged force if the proposal is still valid. |
+| “Vesper, let’s go now.” | She checks readiness and declines an early launch. |
 
 In the lobby, mention her before choosing a race to allow time for a reply. Lobby conversations are public and cannot issue match orders. In a match, Vesper sends replies to allied humans or privately to the whispering player. Your own message still goes to the channel you selected.
+
+### Coordinate a counterattack
+
+In **To Allies**, mention Vesper in each message. A whisper works without her name. Use your own phrasing in English or German. The model interprets what you mean. Combat, timing and checks on who actually spoke run locally.
+
+1. **Agree on the target.** Vesper describes the threat and suggests a meeting point and roles. “Why there, Vesper?” asks about the evidence. “Sounds good to me, Vesper” starts staging. The first ping marks the rally.
+2. **Get into position.** Gather your own troops near the rally. NW is the first guest, NE the second guest on The Glass Road and SW the second guest on The Sunken Crown. Vesper suggests the first player lead and the second flank. She controls only her troops.
+3. **Check in individually.** Each participating human should say something like “Vesper, my troops are in position.” One person cannot mark both players ready. “My tanks are still coming, Vesper” withdraws your readiness. Check back in once they arrive. A question about readiness does not change it.
+4. **Give a separate go-ahead.** Once Vesper has gathered her force, sees mobile fighters for each participating flank and has heard from everyone, either teammate can ask her to launch. An early go is discarded. Give a fresh one once the team is ready.
+5. **Follow the timing call.** The next ping marks the target. For example, “Hit 88,126. NE +4s, NW +36s, me +28s. Meet in ~54s.” means the northeast player moves four seconds after the call, Vesper leaves about 28 seconds after it and the northwest player leaves about 36 seconds after it. The numbers are estimates. Move your own units.
+
+“Vesper, call it off” cancels the operation. She can also withdraw if the target vanishes, a base comes under attack, the force gets stuck or her reserves run low. An unanswered proposal expires after about two minutes. Staging allows about three minutes. A failed timing announcement cancels the launch.
+
+Vesper sets aside eight home defenders and stages up to 24 fighters. She needs at least ten at the rendezvous and at least three quarters of her selected force there. She estimates the trip from movement speeds and visible positions. Ground estimates follow the walkable regions of the map. Flyers use direct distances. She cannot tell exactly which units you intend to send. Traffic, combat and human reaction time can shift the result.
+
+[Timing comparisons and limitations](docs/testing.md#coordinated-arrivals)
 
 ### Point to a location
 
@@ -101,6 +117,7 @@ The latency-sensitive work runs locally in Java. A separate Python worker interp
 | LAN and starts | [AllyHost](scripts/AllyHost.java), [AllyStarts](scripts/AllyStarts.java), [LocalLanGuest](scripts/LocalLanGuest.java) | Host and synchronize the game. Search normal lobby seeds for neighboring starts. |
 | Production | [AllyEconomy](scripts/AllyEconomy.java), [AllyBuild](scripts/AllyBuild.java) | Spend resources, place buildings, train units and schedule research. |
 | Defense and scouting | [AllyTactics](scripts/AllyTactics.java), [AllyWatch](scripts/AllyWatch.java), [AllyRecon](scripts/AllyRecon.java), [AllyIntel](scripts/AllyIntel.java) | Track visible threats, remember sightings and decide how to split forces. |
+| Joint operations | [AllyOperation](scripts/AllyOperation.java), [AllyRoutes](scripts/AllyRoutes.java), [AllyMarch](scripts/AllyMarch.java) | Track readiness, estimate travel, stage the force and measure arrivals. |
 | Minimap | [AllyPings](scripts/AllyPings.java), [AllyLocations](scripts/AllyLocations.java), [AllyPosts](scripts/AllyPosts.java) | Match confirmed pings to senders, choose reachable posts and track detachments. |
 | Conversation | [AllyRadio](scripts/AllyRadio.java), [AllyMind](scripts/AllyMind.java), [Python worker](scripts/vesper-chat.py) | Route messages, constrain model output to supported decisions and recheck requests before acting. |
 | Evaluation | [AllyBenchmark](scripts/AllyBenchmark.java), [ReviewMatch](scripts/ReviewMatch.java), [AuditProduction](scripts/AuditProduction.java) | Run offline matchups, verify replays and inspect production and losses. |
