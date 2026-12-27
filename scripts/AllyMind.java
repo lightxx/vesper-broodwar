@@ -1,0 +1,54 @@
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.function.Consumer;
+
+/** One conversational worker per game. Never wait for a model on the simulation thread. */
+final class AllyMind implements AutoCloseable, Consumer<String> {
+    private record Turn(String line, long queued) {}
+    private final ArrayBlockingQueue<Turn> pending = new ArrayBlockingQueue<>(4);
+    private final Process worker;
+    private final Thread pump;
+
+    AllyMind(AllyRadio radio) throws IOException {
+        var script = Path.of("../../scripts/vesper-chat.py").toAbsolutePath().normalize();
+        worker = new ProcessBuilder("python3","-B",script.toString())
+                .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        pump = Thread.ofPlatform().daemon().name("vesper-conversation").start(() -> serve(radio));
+        radio.connect(this);
+    }
+
+    @Override public void accept(String line) {
+        pending.offer(new Turn(line,System.nanoTime()));
+    }
+
+    private void serve(AllyRadio radio) {
+        try (var in=worker.inputReader(StandardCharsets.UTF_8);
+             var out=worker.outputWriter(StandardCharsets.UTF_8)) {
+            while (!Thread.currentThread().isInterrupted()) {
+                var turn=pending.take();
+                if (System.nanoTime()-turn.queued>12_000_000_000L) continue;
+                String id=turn.line.substring(0,turn.line.indexOf('\t'));
+                out.write(turn.line);
+                out.newLine();
+                out.flush();
+                String answer=in.readLine();
+                if (answer==null) throw new EOFException();
+                if (System.nanoTime()-turn.queued>25_000_000_000L) continue;
+                if (answer.startsWith("decide "+id+" ")) radio.decision(answer);
+            }
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        } catch (IOException stopped) {
+            if (!Thread.currentThread().isInterrupted()) System.err.println("Vesper conversation offline. Gameplay continues.");
+        } finally {
+            worker.destroy();
+        }
+    }
+
+    @Override public void close() {
+        pump.interrupt();
+        worker.destroy();
+    }
+}

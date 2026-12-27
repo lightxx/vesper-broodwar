@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+out="$root/build"
+game="${SCMJS_STARCRAFT:-/Applications/StarCraft}"
+engine="$out/tools/engine"
+mkdir -p "$engine"
+fetch_runner_file() {
+  local name="$1" digest="$2" url='https://scmjs.dev/play/engine/1248410ad2a0'
+  if [[ ! -s "$engine/$name" ]]; then
+    curl -fsSL --compressed "$url/$name" -o "$engine/$name"
+    if file "$engine/$name" | grep -q 'gzip compressed'; then
+      mv "$engine/$name" "$engine/$name.gz"
+      gunzip "$engine/$name.gz"
+    fi
+  fi
+  echo "$digest  $engine/$name" | shasum -a 256 -c --status -
+}
+fetch_runner_file core.js 88d35ad8da313f7c6d20a8691be131ce1cf9902ee225bf5c8ebb48c96fd64c82
+fetch_runner_file game.js 70f388210302c8d45412ea7dcf9c05129a15bb60151ea0e9976ef5fe34ce24a1
+fetch_runner_file base-s1.bin 724be2f886058646c415ca183bb4c931a8724c464410876088d730de9856e27e
+fetch_runner_file interface.bin b9ccd9cfe8f70ff56fe245c553a49b3037c1c8e3c7d4631453c39f7335c62277
+fetch_runner_file map-137407d3b9e3.mjs 137407d3b9e305304539eb1b4f1d5108cdf773dca755f93b03d1a02a153a7289
+# Allow the CLI to start the map runner. The runner inherits only the file permissions.
+env -i HOME="$out" TMPDIR="$out" SCMJS_STARCRAFT="$game" SCMJS_PLAY_URL="$engine" \
+ NODE_OPTIONS="--permission --allow-fs-read=\"$root\" --allow-fs-read=\"$game\" --allow-fs-write=\"$out\"" \
+ "$(command -v node)" --allow-child-process "$out/tools/cli-0.21.0.mjs" map "$@"

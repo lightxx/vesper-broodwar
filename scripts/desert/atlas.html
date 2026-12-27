@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Glass Road · Field guide</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#ffefd6;--gold:#ffbf73;--mid:#e5cbaa;--dim:#b8a790;--line:#534438;--aqua:#85f3dd;--night:#161513}
+body{margin:0;background:var(--night);color:var(--ink);font:15px/1.48 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{width:min(94%,1280px);margin:28px auto 42px}
+header,.row,footer,nav,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:20px;align-items:end;flex-wrap:wrap}
+h1,h2{font:normal clamp(40px,4.7vw,68px)/1.07 Georgia,serif;letter-spacing:-.042em;margin:.07em 0}
+h2{font-size:clamp(25px,2.4vw,36px);margin:0}
+.cap,.coords,small,th{font:600 12px/1.5 Menlo,monospace;text-transform:uppercase;letter-spacing:.11em;color:var(--gold)}
+.facts{display:flex;gap:24px;padding-bottom:7px}
+.facts b{display:block;color:var(--ink);font-size:23px;letter-spacing:-.03em}
+.facts small{color:var(--dim);font-size:11px}
+.content{display:grid;grid-template-columns:minmax(0,1fr) clamp(356px,31vw,425px);gap:clamp(20px,2.4vw,38px)}
+.map{position:relative;cursor:crosshair;outline:1px solid #806346;overflow:hidden;aspect-ratio:1}
+.map img{position:absolute;width:100%;height:100%;user-select:none;pointer-events:none}
+button,select,a{font:inherit;color:inherit;cursor:pointer;background:transparent;border:none}
+button:hover,a:hover,select:hover{color:white;border-color:var(--gold)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}
+.pin{position:absolute;transform:translate(-50%,-50%);width:25px;height:25px;display:grid;place-items:center;padding:0;z-index:2}
+.pin:before{content:'';width:8px;height:8px;background:var(--gold);border:1.5px solid #372313;rotate:45deg;box-shadow:0 0 0 1px #ffcf8599}
+.pin.gas:before{background:var(--aqua);box-shadow:0 0 0 1px #3a756f}
+.pin:hover:before,.pin.on:before{background:#fff;box-shadow:0 0 0 2px var(--aqua)}
+.pin.home{border:2px solid var(--ink);border-radius:100%;background:#24211f;color:white;font:700 14px Menlo,monospace;box-shadow:0 1px 5px #000b}
+.pin.home:before{display:none}
+.pin.home:hover,.pin.home.on{color:#102a25;background:var(--aqua)}
+.frame{position:absolute;pointer-events:none;border:2px solid var(--aqua);box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009;background:#92ebd41f;z-index:1}
+.legend{justify-content:flex-start;gap:20px;flex-wrap:wrap;color:var(--dim);font-size:13px;padding:13px 0}
+.legend span:last-child{margin-left:auto}.gold{color:var(--gold)}.mint{color:var(--aqua)}
+aside{display:flex;flex-direction:column;gap:15px}
+nav{flex-wrap:wrap;justify-content:flex-start;gap:6px}
+nav button,.arrow{font-weight:550;font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:3px}
+nav button{flex:1;padding:9px 5px;font-size:13px}
+#nearby{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+#nearby button{font:500 13px/1.3 system-ui;text-align:left;align-self:start;padding:0;color:var(--mid)}
+#nearby button:hover{color:var(--aqua)}
+#nearby span{display:block;width:100%;aspect-ratio:1.55;border:1px solid #806346;background-image:url(full.png);margin-bottom:6px}
+nav button.active{background:var(--gold);color:#27190b;border-color:var(--gold)}
+.lens{width:100%;aspect-ratio:1.45;position:relative;outline:1px solid #806346;background-image:url(full.png);background-repeat:no-repeat;cursor:crosshair}
+.lens:after{content:'';position:absolute;inset:8px;border:1px solid #fff3;pointer-events:none}
+.coords{color:var(--aqua);font-size:11px}
+p{margin:8px 0 0;color:var(--mid);font-size:16px}
+select{appearance:none;min-width:0;flex:1;background:#24201b;padding:9px 10px;border:1px solid var(--line);border-radius:3px;text-overflow:ellipsis}
+.arrow{font:normal 20px/1.15 system-ui;padding:6px 11px}
+.row{gap:7px}
+hr{margin:3px 0 0;width:100%;border:0;border-top:1px solid var(--line)}
+#more{margin-top:auto;background:#211e1a;border-top:2px solid #816441;padding:16px 18px}
+#more p{font-size:14px}
+table{width:100%;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:6px 0;color:var(--mid)}
+td,th{text-align:right;padding:3px 0}td:first-child,th:first-child{text-align:left}
+th{font-size:10px;color:var(--dim)}
+footer{color:var(--dim);font-size:13px;margin-top:12px;padding-top:15px;border-top:1px solid var(--line);flex-wrap:wrap}
+a{color:var(--gold);text-decoration:none}
+@media(max-width:900px){.content{grid-template-columns:1fr}#more{margin-top:0}.facts{gap:14px;flex-wrap:wrap}.facts b{font-size:19px}.legend{gap:10px}.legend span:last-child{margin-left:0}aside{gap:12px}.lens{aspect-ratio:1.7}.pin.home{width:21px;height:21px;font-size:12px}}
+</style>
+<main>
+<header>
+<div><div class="cap">Brood War &nbsp; / &nbsp; Desert &nbsp; &nbsp; + &nbsp; &nbsp; Field guide 02</div><h1>The Glass Road</h1></div>
+<div class="facts"><div><b>256 × 256</b><small>Map size</small></div><div><b>6</b><small>Starts</small></div><div><b>20</b><small>Expansions</small></div><div><b>202</b><small>Mineral fields</small></div><div><b>28</b><small>Geysers</small></div></div>
+</header>
+<div class="content">
+<section>
+<div class="map" id="map"><img src="full.png" draggable="false" alt="Six high desert bases around a trade road, with two abandoned compounds and black tar canals."><div id="frame" class="frame"></div><div id="pins"></div></div>
+<div class="legend"><span>① &nbsp;Starting base</span><span><b class="gold">◆</b> &nbsp;<span id="legend"></span></span><span><b class="mint">□</b> &nbsp;Detail</span><span>Click anywhere to inspect</span></div>
+</section>
+<aside>
+<nav id="tabs" aria-label="Map layers"></nav>
+<div class="row"><button id="back" class="arrow" aria-label="Previous">←</button><select id="picker" aria-label="Choose a site"></select><button id="next" class="arrow" aria-label="Next">→</button></div>
+<div id="lens" class="lens" role="img"></div>
+<div class="row"><div id="serial" class="cap"></div><div class="coords" id="coords"></div></div>
+<div aria-live="polite"><h2 id="title"></h2><p id="note"></p></div>
+<div id="extras"><hr><div style="margin-top:13px" class="cap" id="browse"></div><div id="nearby"></div></div><div id="more"></div>
+</aside>
+</div>
+<footer><span>Local terrain preview · Animals shown at spawn · Movement times measured in simulation at Fastest</span><a href="road.scx" download="(6)The Glass Road.scx">Save the map ↓</a></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const {sites,crossings,fauna,finds}=data.design;
+const pad=n=>String(n).padStart(2,'0');
+const panel=(title,body)=>'<div class="cap">'+title+'</div><p>'+body+'</p>';
+const home=sites.filter(p=>p.kind==='Main').map((p,i)=>({...p,name:['North','Northeast','Southeast','South','Southwest','Northwest'][i]+' hold',note:'Ten mineral patches, one geyser and a single ramp. The closest foothill mine lies to the south'+(p.side<0?'east.':'west.')}));
+const mines=sites.filter(p=>p.kind!=='Main').map((p,i)=>({...p,name:p.kind==='Foothill'?'Foothill '+p.owner:p.kind==='Exchange'?(p.x<128?'West':'East')+' gas exchange':p.kind+' '+((i%6)+1),note:({Foothill:'The first expansion below a main ramp. The mineral line leaves the approach open.',Mesa:'Two ramps lead up to this high mine. Watch both approaches while you expand.',Frontier:'A small deposit on the outer trade route. A useful fallback when the road is contested.',Exchange:'Two geysers flank a single mineral line. Hold the end of the road to keep both.'})[p.kind]}));
+const paths=crossings.map((p,i)=>({...p,name:p.kind==='Compound'?'Refinery stairs '+(i-17):p.kind+' '+(p.owner|| (i<18?i-5:i-21)),note:p.kind==='Bridge'?'A diagonal span over the tar. Both banks have room for units to turn.':p.kind==='Compound'?'The old refinery overlooks the trade road. A second flight of stairs leads off the same platform.':'This slope faces south'+(p.dir>0?'east':'west')+'. The cliff and its approach follow the original Desert tile grid.'}));
+const animals=fauna.map((p,i)=>({...p,name:p.label+' '+pad(i%16+1),note:p.id===93?'A ground-dwelling desert scavenger. This is where it starts before setting off across the sand.':'A flying wanderer over the tar beds. Its starting location is fixed, and it chooses its own route.'}));
+const layers={Landmarks:finds,Mines:mines,Crossings:paths,Wildlife:animals,Starts:home};
+let layer='Landmarks',index=0,subject=finds[0],free=false;
+for(const key of Object.keys(layers)){
+ const b=document.createElement('button');b.textContent=key;b.onclick=()=>show(key,0);$('tabs').append(b);
+}
+function center(p){
+ const w=$('lens').clientWidth,h=$('lens').clientHeight;
+ const span=({Landmarks:19,Crossings:p.kind==='Bridge'?25:20,Mines:25,Wildlife:13,Starts:32})[layer];
+ const scale=w/(free?18:span),x=Math.max(0,Math.min(256-w/scale,p.x-w/(2*scale))),y=Math.max(0,Math.min(256-h/scale,p.y-h/(2*scale)));
+ $('frame').style.cssText='left:'+x/2.56+'%;top:'+y/2.56+'%;width:'+w/scale/2.56+'%;height:'+h/scale/2.56+'%';
+ $('lens').style.backgroundSize=(256*scale)+'px';
+ $('lens').style.backgroundPosition=(-x*scale)+'px '+(-y*scale)+'px';
+ $('lens').setAttribute('aria-label',p.name);
+ $('coords').textContent='X '+p.x+'   /   Y '+p.y;
+}
+function info(p){
+ if(free)return panel('Field notes','Choose a layer to see its markers. Click a numbered base to compare travel times across the desert.');
+ if(layer==='Starts'){
+ const rows=home.filter(h=>h!==p).map(h=>[h.owner,...data.walks.map(r=>r.find(w=>w.from===p.owner&&w.to===h.owner).seconds)]).sort((a,b)=>a[1]-b[1]);
+ return '<div class="cap">Outbound travel · seconds</div><table><tr><th>To</th><th>SCV</th><th>Dragoon</th><th>Tank</th></tr>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>';
+ }
+ if(layer==='Mines')return panel(p.fields+' mineral fields · '+p.gas+' gas',(p.fields*1500).toLocaleString('en-US')+' minerals and '+(5000*p.gas).toLocaleString('en-US')+' vespene. All three races have room for a base here.');
+ if(layer==='Crossings')return panel('Crossing test','Groups of four Dragoons reached the opposite landing in both directions. The map has 18 cliff ramps, four stairways and ten bridges.');
+ if(layer==='Wildlife')return panel('Local fauna','Sixteen Scantids and four Kakaru roam without triggers. All 20 left their starting tiles in the simulation.');
+ return panel('Along the trade road','Six high holds surround the remains of a mining colony. Follow the road between the two refineries to find a double-gas deposit at each end.');
+}
+function previews(){
+ $('extras').hidden=layer==='Starts';
+ if($('extras').hidden)return;
+ $('nearby').replaceChildren();$('browse').textContent='More '+layer.toLowerCase();
+ const list=layers[layer];
+ for(let j=1;j<=3;j++){
+   const k=(index+j)%list.length,p=list[k],b=document.createElement('button'),v=document.createElement('span');
+   b.append(v,document.createTextNode(p.name));b.onclick=()=>show(layer,k);$('nearby').append(b);
+   const scale=v.clientWidth/(layer==='Wildlife'?7:layer==='Mines'?21:layer==='Crossings'?18:12);
+   v.style.backgroundSize=256*scale+'px';
+   v.style.backgroundPosition=(v.clientWidth/2-p.x*scale)+'px '+(v.clientHeight/2-p.y*scale)+'px';
+ }
+}
+function show(key,i,custom){
+ layer=key;free=!!custom;const list=layers[key];
+ index=(i+list.length)%list.length;
+ subject=custom||list[index];
+ const p=subject;
+ for(const b of $('tabs').children){const on=b.textContent===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ $('picker').replaceChildren(...list.map((q,j)=>new Option(pad(j+1)+'   '+q.name,j)));
+ if(free)$('picker').add(new Option('Explore the map',-1));
+ $('picker').value=free?-1:index;
+ $('serial').textContent=free?'Survey point':key+'   '+pad(index+1)+' / '+pad(list.length);
+ $('title').textContent=p.name;$('note').textContent=p.note;
+ $('more').innerHTML=info(p);
+ $('legend').textContent=key==='Starts'?'Select a hold':key==='Mines'?'Mines · teal marks double gas':key;
+ $('pins').replaceChildren();
+ for(const q of key==='Starts'?home:[...home,...list]){
+   const b=document.createElement('button'),isHome=home.includes(q);
+   b.className='pin'+(isHome?' home':'')+(q===p?' on':'')+(q.gas===2?' gas':'');
+   b.style.left=q.x/2.56+'%';b.style.top=q.y/2.56+'%';
+   b.title=q.name;b.setAttribute('aria-label',q.name);
+   if(isHome)b.textContent=q.owner;
+   b.onclick=e=>{e.stopPropagation();isHome?show('Starts',q.owner-1):show(key,list.indexOf(q))};
+   $('pins').append(b);
+ }
+ center(p);previews();
+}
+$('back').onclick=()=>show(layer,index-1);
+$('next').onclick=()=>show(layer,index+1);
+$('picker').onchange=e=>show(layer,Number(e.target.value));
+$('map').onclick=e=>{
+ const r=$('map').getBoundingClientRect();
+ show(layer,index,{name:'Open terrain',note:'Click another point on the map to move the detail view.',x:Math.floor(256*(e.clientX-r.left)/r.width),y:Math.floor(256*(e.clientY-r.top)/r.height)});
+};
+$('lens').onclick=()=>window.open('full.png','_blank','noopener');
+$('lens').title='Open full resolution';
+window.onresize=()=>{center(subject);previews()};
+window.onkeydown=e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key))show(layer,index+(e.key==='ArrowRight'?1:-1))};
+show('Landmarks',0);
+</script>
+</html>

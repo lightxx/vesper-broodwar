@@ -1,0 +1,116 @@
+# Vesper · A Protoss teammate for Brood War
+
+Vesper hosts a **Top vs Bottom** game on your LAN. Join from one or two regular StarCraft clients, pick a race, and play alongside her against three computer opponents. She takes the middle base, builds her own economy and watches both flanks.
+
+With optional live chat, you can ping a crossing and ask **“Vesper, can you keep an eye on that bridge?”** If she can spare an Observer, she sends it and reports when it arrives. If the team gets hit at home, she can recall it and tell you why.
+
+[Host a game](#host-a-game) · [Talk to Vesper](#talk-to-vesper) · [How it works](#how-it-works) · [Maps](docs/maps.md) · [Tests and results](docs/testing.md) · [Roadmap](docs/roadmap.md)
+
+![Adjacent starting positions on both maps. Vesper plays north on The Glass Road and west on The Sunken Crown, with one human on either side.](docs/starts.svg)
+
+## What she does in a match
+
+- **Builds and expands.** She trains Probes, takes gas, establishes a second mineral line and fields Zealots and Dragoons. Her defensive build develops Observers, High Templars with Psionic Storm and Scouts. A raid can interrupt research spending.
+- **Looks out for the team.** When a visible group closes on a friendly base, she can alert allies and ping the threatened location. She calls for help when units from multiple opponents converge on her economy.
+- **Discusses a counterattack.** In defensive play with live chat, she can propose hitting a growing opponent based on scouted bases and forces. Agreeing to prepare lets her stage troops. A separate go-ahead launches the joint attack.
+- **Reviews the game.** The host saves a replay when possible and runs an offline review with combat statistics, economic milestones and moments worth revisiting.
+
+The core runs headlessly through [SC4J](https://github.com/fogofwarlabs/sc4j) and [its SCR module](https://github.com/fogofwarlabs/sc4j-scr). Vesper occupies her own player slot. She needs no game window, screen capture, cursor control or model calls to play.
+
+## Set up the host
+
+The supported setup is **Apple Silicon macOS** with a local StarCraft installation at `/Applications/StarCraft`. You also need Git, a JDK whose `javac` supports `--release 25` (tested with JDK 27), and Python 3 for benchmark reports and optional chat. The installer uses the macOS command-line tools `curl`, `shasum` and `unzip`.
+
+Clone this repository using GitHub’s **Code** menu, open the checkout in Terminal and run these commands.
+
+```sh
+javac -version
+./scripts/setup-sc4j.sh
+./scripts/check-ally.sh
+```
+
+The installer fetches the [SC4J 0.3.0 macOS ARM64 runtime](https://github.com/fogofwarlabs/sc4j/releases/tag/v0.3.0) and [SCR 0.3.0 module](https://github.com/fogofwarlabs/sc4j-scr/releases/tag/v0.3.0), verifies both SHA-256 digests and installs them under `build/sc4j/`. To install from an existing download, pass the directory containing `SC4J-0.3.0-macos-arm64.zip` and `scr.jar` as the script’s only argument.
+
+The checks run simulated games locally, without advertising a lobby or contacting a model. The two maps in [maps/](maps/) are ready to use. Map generation is optional.
+
+## Host a game
+
+```sh
+./scripts/host-ally.sh road 2
+```
+
+1. Leave Terminal running while Vesper plays a short offline warm-up. Wait for **Hosting Vesper** before looking for the game.
+2. On each human client, open **Multiplayer → Brood War → Local Area Network** and join **Vesper**. The host listens on UDP 6118. Use a trusted LAN where the clients can discover one another.
+3. Choose a race. When the expected guests have the map and their selections are stable for five seconds, Vesper starts the countdown.
+4. Play at **Fastest**. The host window shows status and events. Use Control+C to stop the host. Stopping during a match disconnects Vesper.
+
+| Command | Game |
+| --- | --- |
+| `./scripts/host-ally.sh road 2` | The Glass Road, two humans and Vesper vs three computers |
+| `./scripts/host-ally.sh crown 1` | The Sunken Crown, one human and Vesper vs three computers |
+| `./scripts/host-ally.sh crown 2 --live-chat` | Defensive play with optional model conversation |
+| `./scripts/host-ally.sh road 2 --full` | Aggressive build that launches its own attacks |
+
+The [Finder launcher](scripts/Host%20Allied%20LAN.command) prompts for map, guest count and live chat. Chat is off by default. With one human, the second allied flank stays vacant. The number of opponents remains three.
+
+**Defense** is the default. Vesper works toward 30 workers, three Gateways and a 24-fighter force, increasing replacement capacity as casualties mount. She can support an allied push, respond to a direct order or try to break a late stalemate. **Full** uses a faster attacking build with up to six Gateways and a fixed production plan. Both modes use the ordinary victory conditions. Neither guarantees a match length.
+
+## Talk to Vesper
+
+Live conversation is opt-in. The host needs a signed-in Codex CLI compatible with the [conversation worker](scripts/vesper-chat.py). It looks for `codex` on PATH and then checks the macOS app bundle. The default model is `gpt-6-luna`. Set `VESPER_MODEL` to an available model that supports structured responses if needed. CLI versions and model access vary.
+
+```sh
+./scripts/host-ally.sh road 2 --live-chat
+```
+
+In a match on Mac, press **Control+Return** and check for **To Allies**. Mention Vesper anywhere in your message or whisper to her directly. English and German requests are supported. These examples show what the model can interpret. Use your own phrasing.
+
+| Try saying | What can happen |
+| --- | --- |
+| “Vesper, something invisible is tearing up my mineral line!” | She prioritizes detection and sends help toward your flank. |
+| “Could you get us some air support, Vesper?” | She moves Stargate production forward. |
+| “Vesper, what did you see near their expansion?” | She answers from the available scouting context. |
+| “Vesper, get ready, but wait for us.” | She prepares a force and reports readiness. |
+| “Vesper, let’s go now.” | She can commit the staged force if the proposal is still valid. |
+
+In the lobby, mention her before choosing a race to allow time for a reply. Lobby conversations are public and cannot issue match orders. In a match, Vesper sends replies to allied humans or privately to the whispering player. Your own message still goes to the channel you selected.
+
+### Point to a location
+
+1. Hold **Option** on Mac or **Alt** on PC and left-click the minimap.
+2. Within about 20 seconds, ask Vesper to identify the location, watch it or guard it. A ping alone issues no orders.
+3. She can detach a spare Observer or three to four ground troops, keeping a detector and at least eight fighters in reserve for the respective tasks. Expect an arrival report or an explanation if she cannot help.
+4. Ask her to bring the detachment back when you are done. Assignments allow roughly 90 seconds to arrive and two minutes on station. A home emergency can end them earlier.
+
+Each player has a separate marker and assignment. If you ping two different locations within four seconds, mark the intended one again and repeat the request. A changed or expired marker invalidates a delayed order. A whispered request keeps replies private. Teammates can still see the ping and units.
+
+**Without a model**, warnings, distress calls and gameplay still run. A small offline fallback accepts direct allied messages such as `Vesper, cover me`, `Vesper, regroup` and `Vesper, auto`. Natural conversation, interpreting requests about pings and discussing a proposed attack require live chat.
+
+### What leaves the machine
+
+- LAN hosting advertises the lobby to the local network. Other players see the lobby name, map and player aliases.
+- Enabling live chat uses the host’s Codex account and may consume its usage allowance. Tell participants first. Requests can include addressed messages, whispers, aliases, flank, game status, recent ping context and up to three prior exchanges from the same channel within two minutes. Lobby, allied and individual whisper histories are kept separate in memory.
+- Logs, replays and reviews can contain identifying information. They stay under the ignored `build/` directory in the standard workflow. Review them before sharing a bug report.
+
+## How it works
+
+The latency-sensitive work runs locally in Java. A separate Python worker interprets conversation. A slow or unavailable model can delay or drop a reply while the local controller keeps playing.
+
+| Layer | Where to start | Responsibility |
+| --- | --- | --- |
+| LAN and starts | [AllyHost](scripts/AllyHost.java), [AllyStarts](scripts/AllyStarts.java), [LocalLanGuest](scripts/LocalLanGuest.java) | Host and synchronize the game. Search normal lobby seeds for neighboring starts. |
+| Production | [AllyEconomy](scripts/AllyEconomy.java), [AllyBuild](scripts/AllyBuild.java) | Spend resources, place buildings, train units and schedule research. |
+| Defense and scouting | [AllyTactics](scripts/AllyTactics.java), [AllyWatch](scripts/AllyWatch.java), [AllyRecon](scripts/AllyRecon.java), [AllyIntel](scripts/AllyIntel.java) | Track visible threats, remember sightings and decide how to split forces. |
+| Minimap | [AllyPings](scripts/AllyPings.java), [AllyLocations](scripts/AllyLocations.java), [AllyPosts](scripts/AllyPosts.java) | Match confirmed pings to senders, choose reachable posts and track detachments. |
+| Conversation | [AllyRadio](scripts/AllyRadio.java), [AllyMind](scripts/AllyMind.java), [Python worker](scripts/vesper-chat.py) | Route messages, constrain model output to supported decisions and recheck requests before acting. |
+| Evaluation | [AllyBenchmark](scripts/AllyBenchmark.java), [ReviewMatch](scripts/ReviewMatch.java), [AuditProduction](scripts/AuditProduction.java) | Run offline matchups, verify replays and inspect production and losses. |
+
+Vesper knows the terrain of these two maps. Her threat estimates use sightings and can go stale under fog of war. The model cannot select arbitrary coordinates or send game packets. Java resolves the target from a confirmed ping, checks the sender and available units, and issues the orders. Model interpretation can still be wrong.
+
+## What has been tested
+
+The local suite checks both maps, 800 lobby placements, two opening replays, incoming and outgoing pings, guard arrival, emergency recall, attack proposals and cancellation. The [test notes](docs/testing.md) include reproducible commands, historical computer-only results and failure cases. The new two-player ping interaction still needs an end-to-end check on two native clients.
+
+This is an experimental LAN project for two specific maps and a Protoss teammate. It has no Battle.net matchmaking support. StarCraft and Brood War are Blizzard titles. This independent project includes its own code and custom scenarios. You supply the game installation. SC4J and the map tools are separate upstream projects.
+
+[Map design and rebuild instructions](docs/maps.md) · [Replay review and troubleshooting](docs/testing.md#review-a-match) · [Eight-step development plan](docs/roadmap.md)

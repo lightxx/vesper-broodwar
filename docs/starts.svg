@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="486" viewBox="0 0 940 486" role="img" aria-labelledby="title description" font-family="Helvetica, Arial, sans-serif">
+  <title id="title">Home and Away starting positions</title>
+  <desc id="description">On The Glass Road, Vesper starts north between the first ally in the northwest and the second in the northeast. On The Sunken Crown, Vesper starts west between the first ally in the northwest and the second in the southwest. Crosses mark the three Away positions on each map.</desc>
+  <defs>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#243649" stroke-width="1.5"/>
+    </pattern>
+    <g id="panel">
+      <rect x="16" y="14" width="444" height="402" rx="18" fill="#101c2a" stroke="#304254" stroke-width="1.5"/>
+      <rect x="28" y="68" width="420" height="336" rx="10" fill="url(#grid)"/>
+    </g>
+    <g id="vesper">
+      <circle r="17" fill="#65ead8"/>
+      <text y="6" text-anchor="middle" font-size="17" font-weight="bold" fill="#0b2230">V</text>
+    </g>
+    <g id="first">
+      <circle r="15" fill="#113438" stroke="#65ead8" stroke-width="2"/>
+      <text y="6" text-anchor="middle" font-size="17" font-weight="bold" fill="#a2fff0">1</text>
+    </g>
+    <g id="second">
+      <circle r="15" fill="#113438" stroke="#65ead8" stroke-width="2"/>
+      <text y="6" text-anchor="middle" font-size="17" font-weight="bold" fill="#a2fff0">2</text>
+    </g>
+    <g id="away">
+      <circle r="13" fill="#36252a" stroke="#ff9d85" stroke-width="1.8"/>
+      <path d="M-5-5 5 5 M-5 5 5-5" fill="none" stroke="#ffac94" stroke-linecap="round" stroke-width="2.7"/>
+    </g>
+  </defs>
+  <rect width="940" height="486" fill="#0a111c" rx="20"/>
+  <use href="#panel"/>
+  <use href="#panel" x="464"/>
+  <g text-anchor="middle" fill="#f3f7fc" font-size="26" font-weight="bold">
+    <text x="238" y="51">The Glass Road</text>
+    <text x="702" y="51">The Sunken Crown</text>
+  </g>
+  <!-- Start coordinates are in build tiles, with north at the top. -->
+  <g transform="translate(46 69) scale(1.5)">
+    <g fill="none" stroke-width="2">
+      <path d="M26 75.5 24 157.5 M230 75.5 232 157.5" stroke="#62748a" stroke-dasharray="4 5"/>
+      <path d="M24 157.5 146 198.5 232 157.5" stroke="#bd796c"/>
+      <path d="M26 75.5 118 27.5 230 75.5" stroke="#50c5bb" stroke-width="3"/>
+    </g>
+    <circle cx="118" cy="27.5" r="21" fill="none" stroke="#65ead8" stroke-width="1" opacity=".6"/>
+    <use href="#first" x="26" y="75.5"/>
+    <use href="#vesper" x="118" y="27.5"/>
+    <use href="#second" x="230" y="75.5"/>
+    <use href="#away" x="24" y="157.5"/>
+    <use href="#away" x="146" y="198.5"/>
+    <use href="#away" x="232" y="157.5"/>
+  </g>
+  <g transform="translate(510 69) scale(1.5)">
+    <g fill="none" stroke-width="2">
+      <path d="M60 36.5H196 M60 187.5H196" stroke="#62748a" stroke-dasharray="4 5"/>
+      <path d="M196 36.5 237 111.5 196 187.5" stroke="#bd796c"/>
+      <path d="M60 36.5 19 111.5 60 187.5" stroke="#50c5bb" stroke-width="3"/>
+    </g>
+    <circle cx="19" cy="111.5" r="21" fill="none" stroke="#65ead8" stroke-width="1" opacity=".6"/>
+    <use href="#first" x="60" y="36.5"/>
+    <use href="#vesper" x="19" y="111.5"/>
+    <use href="#second" x="60" y="187.5"/>
+    <use href="#away" x="196" y="36.5"/>
+    <use href="#away" x="237" y="111.5"/>
+    <use href="#away" x="196" y="187.5"/>
+  </g>
+  <g transform="translate(0 451)" font-size="21" font-weight="bold" fill="#e1ebf5">
+    <use href="#vesper" x="217"/>
+    <text x="246" y="7">Vesper</text>
+    <use href="#first" x="390"/>
+    <use href="#second" x="426"/>
+    <text x="454" y="7">Home allies</text>
+    <use href="#away" x="647"/>
+    <text x="672" y="7">Away</text>
+  </g>
+</svg>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Sunken Crown · Field guide</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--brass:#ebc282;--aqua:#81e7d4;--ink:#f4efe5;--line:#354340}
+body{margin:0;color:var(--ink);background:#101918;font:15px/1.45 system-ui,sans-serif}
+main{width:min(96%,1280px);margin:2.5vh auto 4vh}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:500 clamp(32px,3.8vw,56px)/1.07 Georgia,serif;letter-spacing:-.04em;margin:4px 0 0}
+header{margin-bottom:20px}
+.cap,small,.coord{font:600 12px/1.45 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.11em;color:var(--brass)}
+h2{font-size:19px;letter-spacing:-.02em;margin:0}
+.content{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,31vw,418px);gap:clamp(16px,2.4vw,36px)}
+aside{display:flex;flex-direction:column;gap:17px}
+p{margin:7px 0 0;color:#bdc9c5}
+.map{position:relative;cursor:crosshair;outline:1px solid #49565a;isolation:isolate}
+.map>img{display:block;width:100%;filter:brightness(1.26)}
+.marker{position:absolute;transform:translate(-50%,-50%);border:2px solid #f4dda9;border-radius:50%;background:#16211f;color:#fcecc9;font-weight:800;font-size:clamp(13px,1.3vw,19px);padding:0;width:clamp(23px,3vw,36px);aspect-ratio:1;box-shadow:0 0 0 3px #0005}
+.marker[aria-pressed=true]{color:#10221c;background:var(--brass);box-shadow:0 0 0 4px #d5b87550}
+.expansion{position:absolute;width:clamp(9px,1.25vw,16px);aspect-ratio:1;background:#192222;border:2px solid var(--aqua);transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 2px #001c}
+#pin{position:absolute;transform:translate(-50%,-50%);pointer-events:none;border:2px solid white;box-shadow:0 0 0 2px #0009,inset 0 0 0 1px #0009;width:6%;height:4.7%;z-index:2}
+.spot{position:absolute;transform:translate(-50%,-50%);background:var(--brass);width:10px;height:10px;border:1px solid #392e19;box-shadow:0 0 0 2px #181815aa;border-radius:2px;padding:0}
+.spot.animal{border-radius:50%;background:#fdac85}
+.spot.bird{background:#aad6ff}
+.spot:hover,.spot[aria-pressed=true]{background:white;z-index:1}
+.legend{margin-top:10px;font-size:13px;color:#c5cfca}
+b{color:var(--brass)}.aqua{color:var(--aqua)}
+button,select,a{font:inherit;cursor:pointer;color:var(--ink);text-decoration:none}
+button,select{border:1px solid #50635c;background:#1a2926;padding:6px 9px;border-radius:4px}
+button:hover,a:hover,select:hover{border-color:var(--brass);color:var(--brass)}
+a.download{background:var(--brass);padding:10px 16px;color:#19211f;border-radius:4px;font-weight:650}
+a.download:hover{background:#ffdfaa}
+section{padding-top:14px;border-top:1px solid var(--line)}
+#detail{height:clamp(185px,17vw,252px);margin:10px 0 8px;overflow:hidden;background:#0a0e10;position:relative;outline:1px solid #435651}
+#detail img{position:absolute;left:50%;top:50%;width:8192px;max-width:none;transform:translate(-50%,-50%)}
+#detail{filter:brightness(1.16)}
+#mode{display:flex;gap:4px;flex-wrap:wrap}
+#mode button{background:none;border-color:transparent;font-weight:600;padding:5px 7px;font-size:14px;color:#bed0c9}
+#mode button[aria-pressed=true]{background:#36443d;border-color:#536257;color:var(--brass)}
+#mode button:hover{border-color:var(--brass)}
+#title{font-weight:550}
+#point{color:var(--aqua);letter-spacing:0}
+input{accent-color:var(--brass)}
+.buttons{display:flex;gap:4px}
+.buttons button{padding:4px 12px}
+table{width:100%;margin-top:10px;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #2c3b38;padding:5px 1px}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;font-weight:500;color:#b1c2bb}
+td:first-child{color:var(--brass)}
+.note,footer{font-size:13px;color:#acbdb6}
+footer{padding-top:12px;border-top:1px solid var(--line);margin-top:18px}
+@media(max-width:900px){.content{display:block}main{max-width:720px}.legend{margin-bottom:18px}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}}
+</style>
+<main>
+<header><div><div class="cap">Brood War &nbsp; / &nbsp; Jungle &nbsp; / &nbsp; 256 × 256 &nbsp; / &nbsp; 6 players</div>
+<h1>The Sunken Crown</h1></div><a class="download" href="./crown.scx" download="(6)The Sunken Crown.scx">Save map ↓</a></header>
+<div class="content">
+<div>
+<div id="map" class="map"><img src="overview.png" alt="Six high plateaus around a three-pointed temple, separated by inlets and linked by stone bridges" draggable="false"><div id="pin"></div></div>
+<div class="row legend"><span><b>①</b> Start &nbsp; <span class="aqua">◇</span> Expansion &nbsp; <span style="color:#75dafe">■</span> Minerals &nbsp; <span style="color:#6be08c">■</span> Gas</span><span>Click the map to inspect terrain</span></div>
+</div>
+<aside>
+<section><div class="row"><div id="mode" role="group" aria-label="Explore the map"><button data-mode="relics">Relics</button><button data-mode="wildlife">Wildlife</button><button data-mode="placed">Crossings</button></div><div class="buttons"><button id="prev" aria-label="Previous site">←</button><button id="next" aria-label="Next site">→</button></div></div>
+<div id="detail"><img id="lens" alt="Map detail at the selected site" src="full.png"></div>
+<div class="row"><span id="title"></span><span class="coord" id="point"></span></div>
+<p class="note" id="caption"></p></section>
+<section><div class="row"><h2 id="from"></h2><select id="select" aria-label="Starting position"></select></div>
+<p>Choose a numbered start to compare travel times.</p>
+<table><thead><tr><th>To</th><th>SCV</th><th>Dragoon</th><th>Tank</th></tr></thead><tbody id="times"></tbody></table>
+<p class="note">Simulated single-unit trips at Fastest speed, from just outside the starting hall to the enemy base. Tanks travel in mobile mode.</p></section>
+<section><h2>Holding the crossings</h2><p>Each high shelf has one ramp, nine mineral patches and gas. Its expansion has seven patches and gas, about 39 tiles away by land.</p><p>Bridges shorten the trip to a neighbor. If a bridge gets blocked, take the inland route around the crown. The two stairways on its south face lead to high ground.</p></section>
+</aside>
+</div>
+<footer><span>scmJS 0.21.0 &nbsp; / &nbsp; 90 of 90 simulated trips completed</span><span id="hash"></span></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const byId=id=>document.getElementById(id);
+const map=byId('map'), lens=byId('lens'), select=byId('select');
+const {placed,sites}=data.design;
+const buttons=[];
+const modes=Array.from(byId('mode').children);
+let cursor=0,mode='';
+function position(el,x,y){el.style.left=x/2.56+'%';el.style.top=y/2.56+'%'}
+function inspect(x,y,label,zoom=1){
+  position(byId('pin'),x,y);
+  lens.style.width=8192*zoom+'px';lens.style.imageRendering=zoom>1?'pixelated':'auto';
+  lens.style.marginLeft=(128-x)*32*zoom+'px';lens.style.marginTop=(128-y)*32*zoom+'px';
+  const pin=byId('pin').style;
+  pin.width=lens.parentElement.clientWidth/(81.92*zoom)+'%';
+  pin.height=lens.parentElement.clientHeight/(81.92*zoom)+'%';
+  byId('point').textContent='('+x+', '+y+')';byId('title').textContent=label;
+}
+function visit(group,i){
+  const list=data.design[group];
+  if(mode!==group){
+    mode=group;
+    modes.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+    map.querySelectorAll('.spot').forEach(el=>el.remove());
+    if(mode!=='placed')list.forEach((p,index)=>{
+      const el=document.createElement('button');
+      position(el,p.x,p.y);
+      el.className='spot'+(mode==='wildlife'?' animal'+(p.id===94?' bird':''):'');
+      el.title=p.label+' · '+(index+1);
+      el.setAttribute('aria-label',el.title);
+      el.onclick=e=>{e.stopPropagation();visit(group,index)};
+      map.appendChild(el);
+    });
+  }
+  cursor=(i+list.length)%list.length;
+  map.querySelectorAll('.spot').forEach((el,k)=>el.setAttribute('aria-pressed',String(k===cursor)));
+  const p=list[cursor], crossing=p.label==='main'?'Main ramp':p.label==='stairs'?'Temple stairs':'Stone bridge';
+  const name=mode==='placed'?crossing+' #'+p.id:p.label;
+  inspect(p.x,p.y,(cursor+1)+' / '+list.length+'  ·  '+name,mode==='wildlife'?2:1);
+  byId('caption').textContent=mode==='wildlife'?
+    'Starting positions only. Ten Bengalaas roam on land (peach) and six Kakaru fly over the lagoons (blue).':
+    mode==='relics'?'Follow the gold marks to the old shrines, gate statues and broken columns. These are permanent landmarks.':
+    'Six Dragoons reached the other side together in both directions at all 16 crossings.';
+}
+function choose(n){
+  select.value=n;
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(n===i+1)));
+  byId('from').textContent='From start '+n;
+  const rows=data.walks[0].filter(w=>w.from===n).sort((a,b)=>a.seconds-b.seconds);
+  byId('times').innerHTML=rows.map(({to})=>'<tr><td>Start '+to+'</td>'+data.walks.map(list=>'<td>'+list.find(w=>w.from===n&&w.to===to).seconds.toFixed(1)+' s</td>').join('')+'</tr>').join('');
+  visit('placed',placed.findIndex(p=>p.label==='main'&&Math.hypot(p.x-sites[2*n-2].x,p.y-sites[2*n-2].y)<28));
+}
+for(const p of sites){
+  const el=document.createElement(p.main?'button':'span');
+  position(el,p.x,p.y);el.className=p.main?'marker':'expansion';
+  if(p.main){
+    buttons.push(el);el.textContent=p.player;el.setAttribute('aria-label','Start '+p.player);
+    el.onclick=e=>{e.stopPropagation();choose(p.player)};
+    select.add(new Option('Start '+p.player,p.player));
+  } else el.title='Expansion near start '+p.player;
+  map.appendChild(el);
+}
+map.onclick=e=>{
+  const r=map.getBoundingClientRect();
+  const x=Math.floor(256*(e.clientX-r.left)/r.width),y=Math.floor(256*(e.clientY-r.top)/r.height);
+  const i=data.design[mode].findIndex(p=>Math.hypot(x-p.x,y-p.y)<(mode==='placed'?6:3));
+  if(i>=0) visit(mode,i); else {
+    map.querySelectorAll('.spot').forEach(el=>el.setAttribute('aria-pressed','false'));
+    inspect(x,y,'Terrain detail');
+  }
+};
+modes.forEach(b=>b.onclick=()=>visit(b.dataset.mode,0));
+byId('prev').onclick=()=>visit(mode,cursor-1);
+byId('next').onclick=()=>visit(mode,cursor+1);
+select.onchange=()=>choose(Number(select.value));
+byId('hash').textContent='SHA-256  '+data.digest.slice(0,16)+'…';
+choose(1);
+visit(location.hash==='#wildlife'?'wildlife':'relics',0);
+</script>
+</html>

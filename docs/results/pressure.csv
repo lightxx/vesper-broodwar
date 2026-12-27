@@ -1,0 +1,13 @@
+match,alertFrame,framesToProbeLoss,framesToTenProbeLosses,framesToNexusLoss,endFrame,outcome
+crown-pt-1014,9360,196,337,1242,12526,loss
+crown-pz-1014,9360,32,1199,1690,13177,loss
+crown-tz-1014,-1,-1,-1,-1,21361,win
+road-pt-1009,10080,202,527,1225,14541,loss
+road-pz-1009,10080,334,628,5592,16835,loss
+road-tz-1009,33768,19,388,294,35218,loss
+crown-pt-2007,11376,213,730,1160,14541,loss
+crown-pz-2007,9528,238,1047,1663,13425,loss
+crown-tz-2007,-1,-1,-1,-1,31157,win
+road-pt-2017,10200,-1,-1,-1,18912,win
+road-pz-2017,9696,201,542,25735,37078,loss
+road-tz-2017,-1,-1,-1,-1,21888,win

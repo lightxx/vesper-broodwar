@@ -1,0 +1,25 @@
+# Local runtimes, local game data, generated maps, reports and session state
+/build/
+/research/
+/matches/
+/host-maps/
+/guest-maps/
+*.rep
+*.log
+*.class
+*.jar
+*.zip
+*.mpq
+*.MPQ
+*.SC2Replay
+*.jfr
+*.hprof
+*.pcap*
+hs_err_pid*
+__pycache__/
+*.py[cod]
+.DS_Store
+._*
+.env*
+.idea/
+.vscode/

@@ -1,0 +1,20 @@
+#!/bin/bash
+# Keep the pinned bundle, generated files and optional simulation data in build/.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+out="$root/build"
+game="${SCMJS_STARCRAFT:-/Applications/StarCraft}"
+[[ -d "$game/Data" ]] || { echo "Set SCMJS_STARCRAFT to the installed StarCraft folder" >&2; exit 1; }
+mkdir -p "$out/tools"
+cli="$out/tools/cli-0.21.0.mjs"
+if [[ ! -s "$cli" ]]; then
+  bundle="$(mktemp "$out/tools/download.XXXXXXXX")"
+  trap 'rm "$bundle"' EXIT
+  curl -fsSL https://registry.npmjs.org/@scm-js/cli/-/cli-0.21.0.tgz -o "$bundle"
+  echo "dd5de148db1ae8cff0ff8fdbb4473957424f3a8d29facb9d9cd739a06984afad  $bundle" | shasum -a 256 -c - >&2
+  tar -xOzf "$bundle" package/dist/scmjs.mjs > "$bundle.mjs"
+  mv "$bundle.mjs" "$cli"
+fi
+env -i HOME="$out" TMPDIR="$out" SCMJS_CACHE="$out/tools" SCMJS_STARCRAFT="$game" \
+  SCMJS_PLAY_URL="$out/tools/engine" "$(command -v node)" --permission \
+  --import "$root/scripts/seed.mjs" --allow-fs-read="$game" --allow-fs-read="$root" --allow-fs-write="$out" "$cli" "$@"
